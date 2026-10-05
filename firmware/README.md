@@ -3,7 +3,7 @@
 # STM32F411 Embedded Firmware Module
 
 [![Target MCU](https://img.shields.io/badge/MCU-STM32F411RE%20(100MHz)-00599C?style=for-the-badge&logo=stmicroelectronics)](#hardware--mcu-configuration)
-[![Toolchain](https://img.shields.io/badge/Toolchain-STM32CubeIDE%20%2F%20HAL-2196F3?style=for-the-badge)](https://www.youtube.com/watch?v=zCfj357c9LI&list=PLnMKNibPkDnFlFe2NTzTLsh4Acoh-cvYR)
+[![Toolchain](https://img.shields.io/badge/Toolchain-STM32CubeIDE%20%2F%20HAL-2196F3?style=for-the-badge)](#developer-onboarding--learning-resources)
 [![Actuation](https://img.shields.io/badge/I2C--PWM-PCA9685%20(16--Ch)-FF6F00?style=for-the-badge)](#1-pca9685--16-channel-12-bit-pwm-servo-driver)
 [![Sensing](https://img.shields.io/badge/ToF-VL53L0X-green?style=for-the-badge)](#3-vl53l0x--time-of-flight-distance-sensor)
 
@@ -18,9 +18,10 @@
 ## Developer Onboarding & Learning Resources
 
 > [!NOTE]
-> All new team members contributing to the firmware module must review the STM32 HAL framework and IDE configurations prior to pushing code.
+> All new team members contributing to the firmware module must review the STM32 HAL framework, peripheral drivers, and IDE configurations prior to pushing code.
 
-* **Primary Video Guide**: [STM32CubeIDE Comprehensive Tutorial Playlist (YouTube)](https://www.youtube.com/watch?v=zCfj357c9LI&list=PLnMKNibPkDnFlFe2NTzTLsh4Acoh-cvYR)
+* **STM32CubeIDE Setup & Hardware Tools**: [STM32CubeIDE Complete Playlist (YouTube)](https://www.youtube.com/watch?v=zCfj357c9LI&list=PLnMKNibPkDnFlFe2NTzTLsh4Acoh-cvYR)
+* **STM32 Microcontroller Programming**: [STM32 MCU Peripheral Programming Series (YouTube)](https://www.youtube.com/watch?v=WY1hQzMh6wo&list=PLnMKNibPkDnGZb0NkLeSRkTY79bvP7vzY)
 * **Core Reference Manual**: STM32F411xC/E ARM Cortex-M4 Reference Manual (RM0383)
 * **Primary IDE**: STM32CubeIDE v1.14.0+ / VS Code with STM32 Extension
 
