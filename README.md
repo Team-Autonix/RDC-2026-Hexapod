@@ -2,14 +2,14 @@
 
 # Hexapod Autonomous Platform — Team Autonix
 
-[![Hardware Status](https://img.shields.io/badge/Hardware-Hexapod%20v1.0-blue?style=for-the-badge&logo=altiumdesigner)](hardware/)
-[![Firmware](https://img.shields.io/badge/MCU-STM32F411%20(ARM%20Cortex--M4)-00599C?style=for-the-badge&logo=stmicroelectronics)](firmware/)
-[![Architecture](https://img.shields.io/badge/Actuation-18%C3%97%20Servos%20%2B%20PCA9685-FF6F00?style=for-the-badge)](hardware/)
+[![Hardware Status](https://img.shields.io/badge/Hardware-Hexapod%20v1.0-blue?style=for-the-badge&logo=altiumdesigner)](#hardware-specification)
+[![Firmware](https://img.shields.io/badge/MCU-STM32F411%20(ARM%20Cortex--M4)-00599C?style=for-the-badge&logo=stmicroelectronics)](#firmware-architecture)
+[![Actuation](https://img.shields.io/badge/Actuation-18%C3%97%20Servos%20%2B%20PCA9685-FF6F00?style=for-the-badge)](#hardware-specification)
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
 
 *An autonomous 6-legged (hexapod) robotic platform designed for complex terrain navigation, multi-sensor feedback, and object manipulation in the Robotic Design Competition.*
 
-[System Architecture](#system-architecture) • [Mission Tasks](#mission-tasks--competition-objectives) • [Hardware Specification](#hardware-specification) • [Firmware Architecture](#firmware-architecture) • [Getting Started](#getting-started)
+[Mission Objectives](#mission-tasks--competition-objectives) • [Hardware Specification](#hardware-specification) • [Repository Structure](#repository-structure) • [Firmware Architecture](#firmware-architecture) • [Getting Started](#getting-started)
 
 </div>
 
@@ -33,7 +33,7 @@ The robot is engineered to autonomously execute multi-stage competition challeng
 | :--- | :--- |
 | **Main Processing Unit** | STM32F411 (ARM Cortex-M4 @ 100 MHz, FPU, 512KB Flash) |
 | **Actuation & Leg Kinematics** | 6 Legs (3 DOF per leg = 18 Servos) + Gripper/Manipulator Servos |
-| **Servo Control Drivers** | Multi-channel I2C PWM Servo Drivers (e.g., PCA9685) with dedicated power bus |
+| **Servo Control Drivers** | Multi-channel I2C PWM Servo Drivers (PCA9685) with dedicated power bus |
 | **Line & Wall Sensing** | Multi-channel analog/digital IR reflectance array + Time-of-Flight / Ultrasonic distance sensors |
 | **Color Sensing** | Optical RGB Color Sensor module (I2C/Frequency output) |
 | **Manipulator Mechanism** | Custom 3D-printed articulated ball gripper with end-effector force feedback |
@@ -43,6 +43,7 @@ The robot is engineered to autonomously execute multi-stage competition challeng
 
 ## Repository Structure
 
+```text
 .
 ├── docs/                   # System block diagrams, pinout schedules, and competition rules
 │   └── assets/             # CAD renders, kinematic diagrams, and task flowcharts
