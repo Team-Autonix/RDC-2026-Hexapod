@@ -11,12 +11,9 @@
 ## Visual Preview
 
 <div align="center">
-
-<!-- Place your 3D view image inside hardware/mechanical/leg/preview/leg_3d_view.png -->
-<img src="preview/leg_3d_view.png" alt="Hexapod Leg 3D CAD Preview" width="600"/>
-
-*Figure 1: 3D CAD Assembly Render of the 3-DOF Hexapod Leg Mechanism.*
-
+  <img src="preview/leg_3d_view.png" alt="Hexapod Leg 3D CAD Preview" width="500">
+  <br>
+  <em>Figure 1: 3D CAD Assembly Render of the 3-DOF Hexapod Leg Mechanism.</em>
 </div>
 
 ---
