@@ -22,6 +22,15 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 
+#include "uart_transmit.h"
+#include "pcf8575.h"
+#include "pca9685.h"
+#include <string.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include "VL53L0X.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
