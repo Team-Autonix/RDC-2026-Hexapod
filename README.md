@@ -27,4 +27,33 @@ The robot is engineered to autonomously execute multi-stage competition challeng
 
 ---
 
-## System Architecture
+## Technical Specifications
+
+| Subsystem | Components & Implementation |
+| :--- | :--- |
+| **Main Processing Unit** | STM32F411 (ARM Cortex-M4 @ 100 MHz, FPU, 512KB Flash) |
+| **Actuation & Leg Kinematics** | 6 Legs (3 DOF per leg = 18 Servos) + Gripper/Manipulator Servos |
+| **Servo Control Drivers** | Multi-channel I2C PWM Servo Drivers (e.g., PCA9685) with dedicated power bus |
+| **Line & Wall Sensing** | Multi-channel analog/digital IR reflectance array + Time-of-Flight / Ultrasonic distance sensors |
+| **Color Sensing** | Optical RGB Color Sensor module (I2C/Frequency output) |
+| **Manipulator Mechanism** | Custom 3D-printed articulated ball gripper with end-effector force feedback |
+| **Power Distribution** | Dual-rail high-current PCB layout separating high-noise servo power planes from sensitive MCU logic |
+
+---
+
+## Repository Structure
+
+```text
+.
+├── docs/                   # System block diagrams, pinout schedules, and competition rules
+│   └── assets/             # CAD renders, kinematic diagrams, and task flowcharts
+├── hardware/
+│   ├── mechanical/         # SOLIDWORKS models for 6-legged chassis, leg joints, and gripper assembly
+│   └── electronics/        # Altium PCB projects, schematic PDFs, and Gerber manufacturing files
+├── firmware/               # STM32F411 C/C++ source code
+│   ├── Core/               # Main FSM loop, leg kinematics, gait generators, and task routines
+│   └── Drivers/            # Hardware drivers for PCA9685, I2C/SPI sensors, ADC sampling, and timers
+├── software/               # Telemetry logging and leg calibration scripts
+├── .gitignore              # Configured for STM32CubeIDE, SOLIDWORKS, and Altium outputs
+├── LICENSE                 # Repository license
+└── README.md               # Main documentation
