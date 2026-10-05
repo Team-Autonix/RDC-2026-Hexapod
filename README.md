@@ -42,3 +42,17 @@ The robot is engineered to autonomously execute multi-stage competition challeng
 ---
 
 ## Repository Structure
+
+.
+├── docs/                   # System block diagrams, pinout schedules, and competition rules
+│   └── assets/             # CAD renders, kinematic diagrams, and task flowcharts
+├── hardware/
+│   ├── mechanical/         # SOLIDWORKS models for 6-legged chassis, leg joints, and gripper assembly
+│   └── electronics/        # Altium PCB projects, schematic PDFs, and Gerber manufacturing files
+├── firmware/               # STM32F411 C/C++ source code
+│   ├── Core/               # Main FSM loop, leg kinematics, gait generators, and task routines
+│   └── Drivers/            # Hardware drivers for PCA9685, I2C/SPI sensors, ADC sampling, and timers
+├── software/               # Telemetry logging and leg calibration scripts
+├── .gitignore              # Configured for STM32CubeIDE, SOLIDWORKS, and Altium outputs
+├── LICENSE                 # Repository license
+└── README.md               # Main documentation
