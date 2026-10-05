@@ -27,7 +27,7 @@ The robot is engineered to autonomously execute multi-stage competition challeng
 
 ---
 
-## Technical Specifications
+## Hardware Specification
 
 | Subsystem | Components & Implementation |
 | :--- | :--- |
@@ -42,53 +42,3 @@ The robot is engineered to autonomously execute multi-stage competition challeng
 ---
 
 ## Repository Structure
-
-```text
-.
-├── docs/                   # System block diagrams, pinout schedules, and competition rules
-│   └── assets/             # CAD renders, kinematic diagrams, and task flowcharts
-├── hardware/
-│   ├── mechanical/         # SOLIDWORKS models for 6-legged chassis, leg joints, and gripper assembly
-│   └── electronics/        # Altium PCB projects, schematic PDFs, and Gerber manufacturing files
-├── firmware/               # STM32F411 C/C++ source code
-│   ├── Core/               # Main FSM loop, leg kinematics, gait generators, and task routines
-│   └── Drivers/            # Hardware drivers for PCA9685, I2C/SPI sensors, ADC sampling, and timers
-├── software/               # Telemetry logging and leg calibration scripts
-├── .gitignore              # Configured for STM32CubeIDE, SOLIDWORKS, and Altium outputs
-├── LICENSE                 # Repository license
-└── README.md               # Main documentation
-
-
-And here is the **second half** (paste this directly below the first part in your file):
-
-```markdown
----
-
-## Firmware Architecture
-
-The STM32F411 firmware relies on modular firmware blocks for real-time task management and deterministic leg motion:
-
-1. **Inverse Kinematics (IK) & Gait Engine**: Calculates leg joint angles in real time to generate smooth forward, lateral, and rotational tripod gaits.
-2. **Servo Driver Communication**: High-speed I2C master pipeline streaming PWM frame updates to external servo drivers at 50Hz–330Hz update rates.
-3. **Autonomous Task State Machine**:
-   * **State 1 — Navigation**: Line-following and wall-following algorithms using ADC DMA sensor polling.
-   * **State 2 — Target Identification**: Color sensor sampling and target verification.
-   * **State 3 — Manipulation**: Articulated gripper sequence for ball acquisition and balance adjustment.
-   * **State 4 — Placement**: Precision positioning and payload release in target drop zones.
-
----
-
-## Getting Started
-
-### Toolchain Prerequisites
-* **Firmware IDE**: STM32CubeIDE (v1.14.0+) / VS Code + STM32 VS Code Extension
-* **Compiler**: `arm-none-eabi-gcc`
-* **CAD Software**: SOLIDWORKS 2023+
-* **PCB Design Suite**: Altium Designer / KiCad
-
-### Build & Flash
-
-1. **Clone the Repository**:
-   ```bash
-   git clone https://github.com/Team-Autonix/RDC.git
-   cd RDC
