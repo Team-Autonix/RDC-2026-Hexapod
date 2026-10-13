@@ -113,7 +113,7 @@ int main(void)
   MX_USART6_UART_Init();
   MX_I2C3_Init();
   /* USER CODE BEGIN 2 */
-  HAL_I2C_Init()
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
