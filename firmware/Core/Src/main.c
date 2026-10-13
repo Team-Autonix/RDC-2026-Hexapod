@@ -117,10 +117,27 @@ int main(void)
   PCA9685_Init(&hi2c2);
   PCA9685_SetPWMFreq(&hi2c2, 50);
 
+<<<<<<< Updated upstream
   PCA9685_SetPWM(&hi2c2, 1, 0, 375);
   PCA9685_SetPWM(&hi2c2, 2, 0, 375);
   PCA9685_SetPWM(&hi2c2, 7, 0, 375);
   HAL_Delay(20);
+=======
+
+
+
+  PCA9685_SetPWM(&hi2c2, 1, 0, 375);
+  PCA9685_SetPWM(&hi2c2, 2, 0, 375);
+  PCA9685_SetPWM(&hi2c2, 7, 0, 375);
+  // HAL_Delay(20);
+
+  // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+  // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+  // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+  // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+
+
+>>>>>>> Stashed changes
 
   /* USER CODE END 2 */
 
