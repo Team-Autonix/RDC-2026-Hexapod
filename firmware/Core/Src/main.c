@@ -121,6 +121,8 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
+	  PCA9685_SetPWM(&hi2c1, 0, 0, val);
+	  PCA9685_SetPWM(&hi2c1, 1, 0, val);
 
     /* USER CODE BEGIN 3 */
   }
