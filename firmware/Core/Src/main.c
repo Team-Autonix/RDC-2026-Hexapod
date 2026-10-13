@@ -117,35 +117,85 @@ int main(void)
   PCA9685_Init(&hi2c2);
   PCA9685_SetPWMFreq(&hi2c2, 50);
 
-<<<<<<< Updated upstream
-  PCA9685_SetPWM(&hi2c2, 1, 0, 375);
-  PCA9685_SetPWM(&hi2c2, 2, 0, 375);
-  PCA9685_SetPWM(&hi2c2, 7, 0, 375);
-  HAL_Delay(20);
-=======
+// <<<<<<< Updated upstream
+//   PCA9685_SetPWM(&hi2c2, 1, 0, 375);
+//   PCA9685_SetPWM(&hi2c2, 2, 0, 375);
+//   PCA9685_SetPWM(&hi2c2, 7, 0, 375);
+//   HAL_Delay(20);
+// =======
 
 
 
-  PCA9685_SetPWM(&hi2c2, 1, 0, 375);
-  PCA9685_SetPWM(&hi2c2, 2, 0, 375);
-  PCA9685_SetPWM(&hi2c2, 7, 0, 375);
-  // HAL_Delay(20);
+//   PCA9685_SetPWM(&hi2c2, 1, 0, 375);
+//   PCA9685_SetPWM(&hi2c2, 2, 0, 375);
+//   PCA9685_SetPWM(&hi2c2, 7, 0, 375);
+//   // HAL_Delay(20);
 
-  // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
-  // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
-  // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
-  // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+//   // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+//   // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+//   // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+//   // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
 
 
->>>>>>> Stashed changes
+// >>>>>>> Stashed changes
+  
+
+
+
+
+  
+
 
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+    PCA9685_SetPWM(&hi2c2, 8, 0, 375);
+    PCA9685_SetPWM(&hi2c2, 10, 0, 375);
+    PCA9685_SetPWM(&hi2c2, 12, 0, 375);
+    HAL_Delay(1000);
+
   while (1)
   {
     /* USER CODE END WHILE */
+    
+
+    PCA9685_SetPWM(&hi2c2, 1, 0, 490 + 40);
+    PCA9685_SetPWM(&hi2c2, 5, 0, 375 - 40);
+    PCA9685_SetPWM(&hi2c2, 3, 0, 270 + 40);
+
+    PCA9685_SetPWM(&hi2c2, 6, 0, 300 + 40);
+    PCA9685_SetPWM(&hi2c2, 2, 0, 375 - 40);
+    PCA9685_SetPWM(&hi2c2, 4, 0, 490 + 40);
+    HAL_Delay(1000);
+
+    PCA9685_SetPWM(&hi2c2, 12, 0, 375);
+    PCA9685_SetPWM(&hi2c2, 8, 0, 375);
+    PCA9685_SetPWM(&hi2c2, 10, 0, 375);
+    HAL_Delay(1000);
+
+    PCA9685_SetPWM(&hi2c2, 7, 0, 250);
+    PCA9685_SetPWM(&hi2c2, 11, 0, 250);
+    PCA9685_SetPWM(&hi2c2, 9, 0, 250);
+    HAL_Delay(1000);
+
+    PCA9685_SetPWM(&hi2c2, 6, 0, 300 - 40);
+    PCA9685_SetPWM(&hi2c2, 2, 0, 375 + 40);
+    PCA9685_SetPWM(&hi2c2, 4, 0, 490 - 40);
+
+    PCA9685_SetPWM(&hi2c2, 1, 0, 490 - 40);
+    PCA9685_SetPWM(&hi2c2, 5, 0, 375 + 40);
+    PCA9685_SetPWM(&hi2c2, 3, 0, 270 - 40);
+    HAL_Delay(1000);
+
+    PCA9685_SetPWM(&hi2c2, 7, 0, 375);
+    PCA9685_SetPWM(&hi2c2, 11, 0, 375);
+    PCA9685_SetPWM(&hi2c2, 9, 0, 375);
+    HAL_Delay(1000);
+
+    PCA9685_SetPWM(&hi2c2, 12, 0, 250);
+    PCA9685_SetPWM(&hi2c2, 8, 0, 250);
+    PCA9685_SetPWM(&hi2c2, 10, 0, 250);
 
 
 
