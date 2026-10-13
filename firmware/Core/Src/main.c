@@ -114,6 +114,12 @@ int main(void)
   MX_I2C3_Init();
   /* USER CODE BEGIN 2 */
 
+  PCA9685_Init(&hi2c2);
+  PCA9685_SetPWMFreq(&hi2c2, 50);
+
+  PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+  HAL_Delay(20);
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -121,9 +127,9 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-	  PCA9685_SetPWM(&hi2c1, 0, 0, val);
-	  PCA9685_SetPWM(&hi2c1, 1, 0, val);
-	  HAL_Delay(20);
+
+
+
 
     /* USER CODE BEGIN 3 */
   }
