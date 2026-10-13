@@ -1,0 +1,6 @@
+../Core/Src/pca9685.c:11:13:PCA9685_Write	1
+../Core/Src/pca9685.c:16:16:PCA9685_Read	1
+../Core/Src/pca9685.c:24:6:PCA9685_Init	1
+../Core/Src/pca9685.c:33:6:PCA9685_SetPWMFreq	1
+../Core/Src/pca9685.c:54:6:PCA9685_SetPWM	1
+../Core/Src/pca9685.c:73:6:PCA9685_SetServoAngle	1
