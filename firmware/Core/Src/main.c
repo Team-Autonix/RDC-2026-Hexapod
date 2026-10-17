@@ -567,6 +567,22 @@ void Gait_Init(void)
     turnR_pos2[4] = swing_neutral[4] - SWING_OFFSET; // CH2: Fwd
     turnR_pos2[5] = swing_neutral[5] - SWING_OFFSET; // CH4: Back
 
+    // Pos 1: Tripod A in air, Tripod B on ground
+    turnL_pos1[0] = swing_neutral[0] + SWING_OFFSET; // CH1 (Left Front - A):  Back
+    turnL_pos1[1] = swing_neutral[1] + SWING_OFFSET; // CH5 (Right Mid - A):   Fwd
+    turnL_pos1[2] = swing_neutral[2] + SWING_OFFSET; // CH3 (Left Rear - A):   Back
+    turnL_pos1[3] = swing_neutral[3] - SWING_OFFSET; // CH6 (Right Front - B): Back
+    turnL_pos1[4] = swing_neutral[4] - SWING_OFFSET; // CH2 (Left Mid - B):    Fwd
+    turnL_pos1[5] = swing_neutral[5] - SWING_OFFSET; // CH4 (Right Rear - B):  Back
+
+    // Pos 2: Inverse of Pos 1
+    turnL_pos2[0] = swing_neutral[0] - SWING_OFFSET; // CH1: Fwd
+    turnL_pos2[1] = swing_neutral[1] - SWING_OFFSET; // CH5: Back
+    turnL_pos2[2] = swing_neutral[2] - SWING_OFFSET; // CH3: Fwd
+    turnL_pos2[3] = swing_neutral[3] + SWING_OFFSET; // CH6: Fwd
+    turnL_pos2[4] = swing_neutral[4] + SWING_OFFSET; // CH2: Back
+    turnL_pos2[5] = swing_neutral[5] + SWING_OFFSET; // CH4: Fwd
+
     // Set all horizontal servos to calibrated neutral
     for (int8_t i = 0; i < 6; i++) {
         PCA9685_SetPWM(&hi2c2, (uint8_t)swing_channels[i], 0, (uint16_t)swing_neutral[i]);
