@@ -56,10 +56,12 @@ void Error_Handler(void);
 void Smooth_Move(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t count, int16_t steps, int32_t step_delay_ms);
 void Gait_Init(void);
 void Gait_Step_Forward(void);
+void Gait_Step_Backward(void);
 void Gait_Turn_Left(void);
 void Gait_Turn_Right(void);
 void LineSensor_RequestAnalog(UART_HandleTypeDef *huart);
 void ParseAnalog(char *msg, uint16_t values[8]);
+float Calculate_Line_Error(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/

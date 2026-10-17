@@ -63,6 +63,8 @@ void _exit (int status)
 }
 
 __attribute__((weak)) int _read(int file, char *ptr, int len)
+
+
 {
 	int DataIdx;
 

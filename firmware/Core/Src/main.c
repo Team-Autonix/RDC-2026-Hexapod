@@ -97,6 +97,10 @@ char final_buffer[RX_BUFFER_SIZE];
 char final_buffer_analog[RX_BUFFER_SIZE];
 char final_buffer_digital[RX_BUFFER_SIZE];
 
+const uint8_t sensor_weights[8] = {10, 20, 30, 40, 50, 60, 70, 80};
+const float SETPOINT = 45.0f;          // Ideal center line position
+const float ERROR_TOLERANCE = 1.0f;
+
 
 int _write(int file, char *ptr, int len)
 {
@@ -119,12 +123,12 @@ int16_t swing_pos2[6]; // Tripod A Forward,  Tripod B Backward
 // Tripod A (Legs 1, 5, 3) -> Verticals: 7, 11, 9
 int8_t  vertA_channels[3] = {7, 11, 9};
 int16_t vertA_up[3]       = {310, 250, 250};
-int16_t vertA_down[3]     = {435, 375, 375};
+int16_t vertA_down[3]     = {445, 425, 375};
 
 // Tripod B (Legs 6, 2, 4) -> Verticals: 12, 8, 10
 int8_t  vertB_channels[3] = {12, 8, 10};
 int16_t vertB_up[3]       = {250, 250, 260};
-int16_t vertB_down[3]     = {375, 375, 385};
+int16_t vertB_down[3]     = {400, 375, 435};
 
   // Turn Left arrays
 int16_t turnL_pos1[6];
@@ -193,22 +197,25 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-    /*PCA9685_SetPWM(&hi2c2, 7, 0, 435);
+   /* PCA9685_SetPWM(&hi2c2, 7, 0, 445);
     PCA9685_SetPWM(&hi2c2, 8, 0, 375);
     PCA9685_SetPWM(&hi2c2, 9, 0, 375);
-    PCA9685_SetPWM(&hi2c2, 10, 0, 385);
-    PCA9685_SetPWM(&hi2c2, 11, 0, 375);
-    PCA9685_SetPWM(&hi2c2, 12, 0, 375);
+    PCA9685_SetPWM(&hi2c2, 10, 0, 435);
+    PCA9685_SetPWM(&hi2c2, 11, 0, 425);
+    PCA9685_SetPWM(&hi2c2, 12, 0, 400);
     HAL_Delay(1000);*/
 
 
-  const uint8_t sensor_weights[8] = {10, 20, 30, 40, 50, 60, 70, 80};
-  const float SETPOINT = 45.0f;          // Ideal center line position
-  const float ERROR_TOLERANCE = 5.0f;
+
 
   while (1)
   {
-	  // printf("hello\r\n");
+
+	//Gait_Step_Forward();
+	  Gait_Turn_Right();
+
+	  /*
+	   printf("hello\r\n");
 
 
 
@@ -222,25 +229,25 @@ int main(void)
 	  		message_ready_analog = 0;
 
 	  	float error = Calculate_Line_Error();
-	  	printf("%d",position);
+	  	printf("%f\r\n", error);
 
 	  	if (error > ERROR_TOLERANCE) {
 	  		// Line is significantly to the left -> Execute one left rotation step
-	  		//Gait_Turn_Left();
+	  		Gait_Turn_Left();
 	  	}
 	  	else if (error < -ERROR_TOLERANCE) {
 	  		// Line is significantly to the right -> Execute one right rotation step
-	  		//Gait_Turn_Right();
+	  		Gait_Turn_Right();
 	  	}
 	  	else {
 	  		// Error is near zero -> We are centered, walk straight
-	  		//Gait_Step_Forward();
+	  		Gait_Step_Backward();
 	  	}
 
 
 	  	  }
 
-
+*/
 
 
     /* USER CODE END WHILE */
@@ -594,13 +601,34 @@ void Gait_Step_Forward(void)
     HAL_Delay(50);
 }
 
+void Gait_Step_Backward(void)
+{
+    // 1. Tripod A swings BACKWARD in air, Tripod B pushes FORWARD on ground
+    Smooth_Move(swing_channels, swing_pos1, swing_pos2, 6, 70, 10);
+    HAL_Delay(50);
+
+    // 2. Transfer weight: Tripod A touches DOWN (375), Tripod B lifts UP (250)
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 5);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 5);
+    HAL_Delay(50);
+
+    // 3. Tripod B swings BACKWARD in air, Tripod A pushes FORWARD on ground
+    Smooth_Move(swing_channels, swing_pos2, swing_pos1, 6, 70, 10);
+    HAL_Delay(50);
+
+    // 4. Transfer weight: Tripod B touches DOWN (375), Tripod A lifts UP (250)
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 5);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 5);
+    HAL_Delay(50);
+}
+
 /*
  * @brief Executes one step rotating counter-clockwise (Left)
  */
 void Gait_Turn_Left(void)
 {
     // Phase 1: Tripod A moves in air to turnL_pos1, Tripod B pushes on ground
-    Smooth_Move(swing_channels, turnL_pos2, turnL_pos1, 6, 25, 20);
+    Smooth_Move(swing_channels, turnL_pos2, turnL_pos1, 6, 70, 10);
     HAL_Delay(50);
 
     // Transfer weight: Tripod A down (375), Tripod B up (250)
@@ -609,7 +637,7 @@ void Gait_Turn_Left(void)
     HAL_Delay(50);
 
     // Phase 2: Tripod B moves in air to turnL_pos2, Tripod A pushes on ground
-    Smooth_Move(swing_channels, turnL_pos1, turnL_pos2, 6, 25, 20);
+    Smooth_Move(swing_channels, turnL_pos1, turnL_pos2, 6, 70, 10);
     HAL_Delay(50);
 
     // Transfer weight: Tripod B down (375), Tripod A up (250)
@@ -622,7 +650,7 @@ void Gait_Turn_Left(void)
 void Gait_Turn_Right(void)
 {
     // Phase 1: Tripod A moves in air to turnR_pos1, Tripod B pushes on ground
-    Smooth_Move(swing_channels, turnR_pos2, turnR_pos1, 6, 25, 20);
+    Smooth_Move(swing_channels, turnR_pos2, turnR_pos1, 6, 70, 10);
     HAL_Delay(50);
 
     // Transfer weight: Tripod A down (375), Tripod B up (250)
@@ -631,7 +659,7 @@ void Gait_Turn_Right(void)
     HAL_Delay(50);
 
     // Phase 2: Tripod B moves in air to turnR_pos2, Tripod A pushes on ground
-    Smooth_Move(swing_channels, turnR_pos1, turnR_pos2, 6, 25, 20);
+    Smooth_Move(swing_channels, turnR_pos1, turnR_pos2, 6, 70, 10);
     HAL_Delay(50);
 
     // Transfer weight: Tripod B down (375), Tripod A up (250)
@@ -659,7 +687,7 @@ float Calculate_Line_Error(void) {
     return SETPOINT - position; // Positive = line is left, Negative = line is right
 
 
-
+}
     void ParseAnalog(char *msg, uint16_t values[8])
 {
     int v[8];
