@@ -40,7 +40,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define MAX_STEER_TRIM  20
+#define MAX_STEER_TRIM  40
 
 #define RX_BUFFER_SIZE 125
 
@@ -74,11 +74,19 @@ static void MX_USART2_UART_Init(void);
 static void MX_USART6_UART_Init(void);
 static void MX_I2C3_Init(void);
 /* USER CODE BEGIN PFP */
-
+void Gait_Turn_Proportional(float line_error);
+void Line_Follow_Step(float line_error);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+#define LINE_DEADBAND     6.0f    // |error| below this -> walk straight
+#define TURN_GAIN         0.20f   // scale per unit of error (full turn at ~ deadband + 20)
+#define TURN_MIN_SCALE    0.30f   // smallest turn amplitude once outside the deadband
+#define TURN_DIR          -1       // flip to -1 if the robot turns the wrong way
+
+int16_t pwm_last[16];             // last commanded PWM value per PCA9685 channel
 
 uint8_t rx_char;
 volatile uint8_t start = 0;
@@ -123,8 +131,8 @@ int16_t swing_pos2[6]; // Tripod A Forward,  Tripod B Backward
 // --- Vertical Servos (Up = 250, Down = 375) ---
 // Tripod A (Legs 1, 5, 3) -> Verticals: 7, 11, 9
 int8_t  vertA_channels[3] = {7, 11, 9};
-int16_t vertA_up[3]       = {310, 250, 250};
-int16_t vertA_down[3]     = {445, 425, 375};
+int16_t vertA_up[3]       = {310, 150, 250};
+int16_t vertA_down[3]     = {445, 275, 375};
 
 // Tripod B (Legs 6, 2, 4) -> Verticals: 12, 8, 10
 int8_t  vertB_channels[3] = {12, 8, 10};
@@ -212,39 +220,35 @@ int main(void)
   while (1)
   {
 
-<<<<<<< HEAD
-=======
-    // 3. Calculate current line tracking error
-    float current_error = Calculate_Line_Error();
+	    Update_Sensors();
 
-    // 4. Execute one forward step with real-time steering correction
-    //    Kp: Tuning factor (start with 1.0f or 0.5f and adjust based on response)
-    Gait_Step_Forward_With_Line(current_error, 1.0f);
+	    float current_error = Calculate_Line_Error();
+	    printf("%f\r\n", current_error);
+	    Line_Follow_Step(current_error);
 
 	//Gait_Step_Forward();
 	  //Gait_Turn_Right();
->>>>>>> d12b13c247b17447660a6201ebd46101c70b79cb
 
 	//Gait_Step_Forward();
 //	  Gait_Turn_Right();
 //	  HAL_Delay(5000);
 
 
-	   printf("hello\r\n");
+	   //printf("hello\r\n");
 
 
 
-
+/*
 	  	  if (message_ready_analog == 1){
 	  		  ParseAnalog(final_buffer_analog, sensor_analog);
 
 	  		    //  printf("%c", final_buffer_analog[i]);
 
 	  		  //printf("\r\n");
-	  		message_ready_analog = 0;*/
+	  		message_ready_analog = 0;
 
 	  
-	  	/*printf("%f\r\n", error);
+	  	//printf("%f\r\n", error);
 
 	  	if (error > ERROR_TOLERANCE) {
 	  		// Line is significantly to the left -> Execute one left rotation step
@@ -262,7 +266,7 @@ int main(void)
 
 	  	  }
 
-
+*/
 
 
     /* USER CODE END WHILE */
@@ -541,6 +545,7 @@ void Smooth_Move(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t 
         {
             int32_t current_val = (int32_t)from_vals[ch] + (((int32_t)to_vals[ch] - (int32_t)from_vals[ch]) * i) / steps;
             PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)current_val);
+            pwm_last[channels[ch]] = (int16_t)current_val;
         }
         HAL_Delay(step_delay_ms);
     }
@@ -608,14 +613,83 @@ void Gait_Init(void)
         PCA9685_SetPWM(&hi2c2, (uint8_t)vertA_channels[i], 0, (uint16_t)vertA_up[i]);   // 250 (UP)
         PCA9685_SetPWM(&hi2c2, (uint8_t)vertB_channels[i], 0, (uint16_t)vertB_down[i]); // 375 (DOWN)
     }
+
+    for (int8_t i = 0; i < 6; i++) {
+        pwm_last[swing_channels[i]] = swing_neutral[i];
+    }
     HAL_Delay(500);
+}
+
+void Gait_Turn_Proportional(float line_error)
+{
+    float err = line_error * TURN_DIR;
+    float mag = (err < 0) ? -err : err;
+
+    // Scale 0..1 : 0 at the deadband edge, 1 at full turn
+    float scale = (mag - LINE_DEADBAND) * TURN_GAIN;
+    if (scale < TURN_MIN_SCALE) scale = TURN_MIN_SCALE;
+    if (scale > 1.0f)           scale = 1.0f;
+
+    // Pick direction: use the existing, already-working turn arrays as the template
+    int16_t *tpl1 = (err > 0) ? turnL_pos1 : turnR_pos1;
+    int16_t *tpl2 = (err > 0) ? turnL_pos2 : turnR_pos2;
+
+    int16_t p1[6], p2[6], start[6];
+    for (int8_t i = 0; i < 6; i++) {
+        p1[i]    = swing_neutral[i] + (int16_t)((float)(tpl1[i] - swing_neutral[i]) * scale);
+        p2[i]    = swing_neutral[i] + (int16_t)((float)(tpl2[i] - swing_neutral[i]) * scale);
+        start[i] = pwm_last[swing_channels[i]];       // begin from where the legs really are
+    }
+
+    // Phase 1: Tripod A in air swings to p1, Tripod B pushes on ground
+    Smooth_Move(swing_channels, start, p1, 6, 40, 10);
+    HAL_Delay(30);
+
+    Update_Sensors();
+    float new_err = Calculate_Line_Error();
+    if (new_err < 0) new_err = -new_err;
+    if (new_err <= LINE_DEADBAND)
+    {
+        return;   // positions are already saved in pwm_last[]; main loop will call Gait_Step_Forward()
+    }
+
+    // Weight transfer: A down, B up
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    HAL_Delay(30);
+
+    // Phase 2: Tripod B in air swings to p2, Tripod A pushes on ground
+    Smooth_Move(swing_channels, p1, p2, 6, 40, 10);
+    HAL_Delay(30);
+
+    // Weight transfer: B down, A up
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    HAL_Delay(30);
+}
+
+void Line_Follow_Step(float line_error)
+{
+    float mag = (line_error < 0) ? -line_error : line_error;
+
+    if (mag <= LINE_DEADBAND) {
+        Gait_Step_Forward();
+    } else {
+        Gait_Turn_Proportional(line_error);
+    }
 }
 
 void Gait_Step_Forward(void)
 {
+    int16_t start[6];
+    for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+
     // 1. Tripod A swings FORWARD in air, Tripod B pushes BACKWARD on ground
-    Smooth_Move(swing_channels, swing_pos2, swing_pos1, 6, 70, 10);
+    Smooth_Move(swing_channels, start, swing_pos1, 6, 70, 10);   // <-- was swing_pos2
     HAL_Delay(50);
+    // 1. Tripod A swings FORWARD in air, Tripod B pushes BACKWARD on ground
+    //Smooth_Move(swing_channels, swing_pos2, swing_pos1, 6, 70, 10);
+    //HAL_Delay(50);
 
     // 2. Transfer weight: Tripod A touches DOWN (375), Tripod B lifts UP (250)
     Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 5);
@@ -705,16 +779,32 @@ void Gait_Turn_Right(void)
  * @param line_error Float error from Calculate_Line_Error()
  * @param Kp Proportional scaling factor
  */
+
+void Update_Sensors(void)
+{
+    if (message_ready_analog)
+    {
+        char local[RX_BUFFER_SIZE];
+
+        __disable_irq();
+        strcpy(local, final_buffer_analog);
+        message_ready_analog = 0;
+        __enable_irq();
+
+        ParseAnalog(local, sensor_analog);
+    }
+}
+
 void Gait_Step_Forward_With_Line(float line_error, float Kp)
 {
     int16_t steer_trim = 0;
 
     // Apply correction ONLY when error is outside the [-2, 2] deadband
-    if (line_error > 2.0f) {
+    if (line_error > -2.0f) {
         // Line is to the left (robot steers Left)
         steer_trim = (int16_t)((line_error - 2.0f) * Kp);
     } 
-    else if (line_error < -2.0f) {
+    else if (line_error < 2.0f) {
         // Line is to the right (robot steers Right)
         steer_trim = (int16_t)((line_error + 2.0f) * Kp);
     } 
