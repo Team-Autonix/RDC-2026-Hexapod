@@ -75,6 +75,12 @@ static void MX_I2C3_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+int _write(int file, char *ptr, int len)
+{
+    HAL_UART_Transmit(&huart6, (uint8_t*)ptr, len, 100);
+    return len;
+}
 // --- Swing Offset (40 ticks = 15 degrees) ---
 const int16_t SWING_OFFSET = 40;
 
@@ -170,47 +176,6 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-    Gait_Step_Forward();
-	//Gait_Turn_Right();
-    /*PCA9685_SetPWM(&hi2c2, 1, 0, 490 + 40);
-    PCA9685_SetPWM(&hi2c2, 5, 0, 375 - 40);
-    PCA9685_SetPWM(&hi2c2, 3, 0, 270 + 40);
-
-    PCA9685_SetPWM(&hi2c2, 6, 0, 300 + 40);
-    PCA9685_SetPWM(&hi2c2, 2, 0, 375 - 40);
-    PCA9685_SetPWM(&hi2c2, 4, 0, 490 + 40);
-    HAL_Delay(1000);
-
-    PCA9685_SetPWM(&hi2c2, 12, 0, 375);
-    PCA9685_SetPWM(&hi2c2, 8, 0, 375);
-    PCA9685_SetPWM(&hi2c2, 10, 0, 375);
-    HAL_Delay(1000);
-
-    PCA9685_SetPWM(&hi2c2, 7, 0, 250);
-    PCA9685_SetPWM(&hi2c2, 11, 0, 250);
-    PCA9685_SetPWM(&hi2c2, 9, 0, 250);
-    HAL_Delay(1000);
-
-    PCA9685_SetPWM(&hi2c2, 6, 0, 300 - 40);
-    PCA9685_SetPWM(&hi2c2, 2, 0, 375 + 40);
-    PCA9685_SetPWM(&hi2c2, 4, 0, 490 - 40);
-
-    PCA9685_SetPWM(&hi2c2, 1, 0, 490 - 40);
-    PCA9685_SetPWM(&hi2c2, 5, 0, 375 + 40);
-    PCA9685_SetPWM(&hi2c2, 3, 0, 270 - 40);
-    HAL_Delay(1000);
-
-    PCA9685_SetPWM(&hi2c2, 7, 0, 375);
-    PCA9685_SetPWM(&hi2c2, 11, 0, 375);
-    PCA9685_SetPWM(&hi2c2, 9, 0, 375);
-    HAL_Delay(1000);
-
-    PCA9685_SetPWM(&hi2c2, 12, 0, 250);
-    PCA9685_SetPWM(&hi2c2, 8, 0, 250);
-    PCA9685_SetPWM(&hi2c2, 10, 0, 250);*/
-
-
-
 
     /* USER CODE BEGIN 3 */
   }
@@ -442,7 +407,7 @@ static void MX_USART6_UART_Init(void)
 
   /* USER CODE END USART6_Init 1 */
   huart6.Instance = USART6;
-  huart6.Init.BaudRate = 115200;
+  huart6.Init.BaudRate = 9600;
   huart6.Init.WordLength = UART_WORDLENGTH_8B;
   huart6.Init.StopBits = UART_STOPBITS_1;
   huart6.Init.Parity = UART_PARITY_NONE;
@@ -634,9 +599,47 @@ void ParseDigital(char *msg, uint16_t values[8])
         values[i] = (uint16_t)v[i];
     }
 }
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if(huart->Instance == USART2)
+    {
+        if(rx_char == '$')
+        {
+            start = 1;
+            buffer_index = 0;
+
+        }
+
+        if(start)
+        {
+            buffer[buffer_index++] = rx_char;
+        }
+
+        if(rx_char == '#')
+        {
+            buffer[buffer_index] = '\0';
+            if(buffer[1] == 'A')   // Analog frame
+            {
+                  strcpy(final_buffer_analog, buffer);
+                  message_ready_analog = 1;
+            }
+            else if(buffer[1] == 'D')   // Digital frame
+            {
+                  strcpy(final_buffer_digital, buffer);
+                  message_ready_digital = 1;
+            }
+            message_ready = 1;
+            start = 0;
+        }
+
+        HAL_UART_Receive_IT(&huart2, &rx_char, 1);
+    }
+}
+
 /* USER CODE END 4 */
 
-/*
+/**
   * @brief  This function is executed in case of error occurrence.
   * @retval None
   */
