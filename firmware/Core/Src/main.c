@@ -99,7 +99,7 @@ char final_buffer_digital[RX_BUFFER_SIZE];
 
 const uint8_t sensor_weights[8] = {10, 20, 30, 40, 50, 60, 70, 80};
 const float SETPOINT = 45.0f;          // Ideal center line position
-const float ERROR_TOLERANCE = 1.0f;
+const float ERROR_TOLERANCE = 2.5f;
 
 
 int _write(int file, char *ptr, int len)
@@ -127,8 +127,8 @@ int16_t vertA_down[3]     = {445, 425, 375};
 
 // Tripod B (Legs 6, 2, 4) -> Verticals: 12, 8, 10
 int8_t  vertB_channels[3] = {12, 8, 10};
-int16_t vertB_up[3]       = {250, 250, 260};
-int16_t vertB_down[3]     = {400, 375, 435};
+int16_t vertB_up[3]       = {250, 250, 250};
+int16_t vertB_down[3]     = {400, 375, 375};
 
   // Turn Left arrays
 int16_t turnL_pos1[6];
@@ -197,13 +197,13 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-   /* PCA9685_SetPWM(&hi2c2, 7, 0, 445);
-    PCA9685_SetPWM(&hi2c2, 8, 0, 375);
-    PCA9685_SetPWM(&hi2c2, 9, 0, 375);
-    PCA9685_SetPWM(&hi2c2, 10, 0, 435);
-    PCA9685_SetPWM(&hi2c2, 11, 0, 425);
-    PCA9685_SetPWM(&hi2c2, 12, 0, 400);
-    HAL_Delay(1000);*/
+//    PCA9685_SetPWM(&hi2c2, 7, 0, 445);
+//    PCA9685_SetPWM(&hi2c2, 8, 0, 375);
+//    PCA9685_SetPWM(&hi2c2, 9, 0, 375);
+//    PCA9685_SetPWM(&hi2c2, 10, 0, 100);
+//    PCA9685_SetPWM(&hi2c2, 11, 0, 425);
+//    PCA9685_SetPWM(&hi2c2, 12, 0, 400);
+//    HAL_Delay(1000);
 
 
 
@@ -211,10 +211,12 @@ int main(void)
   while (1)
   {
 
-	//Gait_Step_Forward();
-	  Gait_Turn_Right();
 
-	  /*
+	//Gait_Step_Forward();
+//	  Gait_Turn_Right();
+//	  HAL_Delay(5000);
+
+
 	   printf("hello\r\n");
 
 
@@ -233,11 +235,11 @@ int main(void)
 
 	  	if (error > ERROR_TOLERANCE) {
 	  		// Line is significantly to the left -> Execute one left rotation step
-	  		Gait_Turn_Left();
+	  		Gait_Turn_Right();
 	  	}
 	  	else if (error < -ERROR_TOLERANCE) {
 	  		// Line is significantly to the right -> Execute one right rotation step
-	  		Gait_Turn_Right();
+	  		Gait_Turn_Left();
 	  	}
 	  	else {
 	  		// Error is near zero -> We are centered, walk straight
@@ -247,7 +249,7 @@ int main(void)
 
 	  	  }
 
-*/
+
 
 
     /* USER CODE END WHILE */
