@@ -201,6 +201,11 @@ int main(void)
     PCA9685_SetPWM(&hi2c2, 12, 0, 375);
     HAL_Delay(1000);*/
 
+
+  const uint8_t sensor_weights[8] = {10, 20, 30, 40, 50, 60, 70, 80};
+  const float SETPOINT = 45.0f;          // Ideal center line position
+  const float ERROR_TOLERANCE = 5.0f;
+
   while (1)
   {
 	  // printf("hello\r\n");
@@ -210,13 +215,33 @@ int main(void)
 
 	  	  if (message_ready_analog == 1){
 	  		  ParseAnalog(final_buffer_analog, sensor_analog);
-	  		  for (int i = 0; i < RX_BUFFER_SIZE; i++)
-	  		  {
-	  		      printf("%c", final_buffer_analog[i]);
-	  		  }
-	  		  printf("\r\n");
+
+	  		    //  printf("%c", final_buffer_analog[i]);
+
+	  		  //printf("\r\n");
 	  		message_ready_analog = 0;
+
+	  	float error = Calculate_Line_Error();
+	  	printf("%d",position);
+
+	  	if (error > ERROR_TOLERANCE) {
+	  		// Line is significantly to the left -> Execute one left rotation step
+	  		//Gait_Turn_Left();
+	  	}
+	  	else if (error < -ERROR_TOLERANCE) {
+	  		// Line is significantly to the right -> Execute one right rotation step
+	  		//Gait_Turn_Right();
+	  	}
+	  	else {
+	  		// Error is near zero -> We are centered, walk straight
+	  		//Gait_Step_Forward();
+	  	}
+
+
 	  	  }
+
+
+
 
     /* USER CODE END WHILE */
 
@@ -616,7 +641,26 @@ void Gait_Turn_Right(void)
 }
 
 
-void ParseAnalog(char *msg, uint16_t values[8])
+float Calculate_Line_Error(void) {
+    uint32_t weighted_sum = 0;
+    uint32_t total_sum = 0;
+
+    for (int i = 0; i < 8; i++) {
+        // NOTE: If lower ADC values mean "line detected", invert it: (4095 - ir_analog[i])
+        weighted_sum += sensor_analog[i] * sensor_weights[i];
+        total_sum += sensor_analog[i];
+    }
+
+    if (total_sum == 0) {
+        return 0; // No line detected (lost)
+    }
+
+    float position = (float)weighted_sum / (float)total_sum;
+    return SETPOINT - position; // Positive = line is left, Negative = line is right
+
+
+
+    void ParseAnalog(char *msg, uint16_t values[8])
 {
     int v[8];
 
