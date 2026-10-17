@@ -40,6 +40,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define MAX_STEER_TRIM  20
 
 #define RX_BUFFER_SIZE 125
 
@@ -211,8 +212,15 @@ int main(void)
   while (1)
   {
 
+    // 3. Calculate current line tracking error
+    float current_error = Calculate_Line_Error();
+
+    // 4. Execute one forward step with real-time steering correction
+    //    Kp: Tuning factor (start with 1.0f or 0.5f and adjust based on response)
+    Gait_Step_Forward_With_Line(current_error, 1.0f);
+
 	//Gait_Step_Forward();
-	  Gait_Turn_Right();
+	  //Gait_Turn_Right();
 
 	  /*
 	   printf("hello\r\n");
@@ -226,10 +234,10 @@ int main(void)
 	  		    //  printf("%c", final_buffer_analog[i]);
 
 	  		  //printf("\r\n");
-	  		message_ready_analog = 0;
+	  		message_ready_analog = 0;*/
 
-	  	float error = Calculate_Line_Error();
-	  	printf("%f\r\n", error);
+	  
+	  	/*printf("%f\r\n", error);
 
 	  	if (error > ERROR_TOLERANCE) {
 	  		// Line is significantly to the left -> Execute one left rotation step
@@ -683,6 +691,71 @@ void Gait_Turn_Right(void)
     Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
     HAL_Delay(50);
 }
+
+
+/**
+ * @brief Walks forward while steering using error from the IR array with a deadband of [-2, 2].
+ * @param line_error Float error from Calculate_Line_Error()
+ * @param Kp Proportional scaling factor
+ */
+void Gait_Step_Forward_With_Line(float line_error, float Kp)
+{
+    int16_t steer_trim = 0;
+
+    // Apply correction ONLY when error is outside the [-2, 2] deadband
+    if (line_error > 2.0f) {
+        // Line is to the left (robot steers Left)
+        steer_trim = (int16_t)((line_error - 2.0f) * Kp);
+    } 
+    else if (line_error < -2.0f) {
+        // Line is to the right (robot steers Right)
+        steer_trim = (int16_t)((line_error + 2.0f) * Kp);
+    } 
+    else {
+        // Within acceptable range: keep robot moving straight
+        steer_trim = 0;
+    }
+
+    // Clamp trim to prevent servos from exceeding limits
+    if (steer_trim > MAX_STEER_TRIM)  steer_trim = MAX_STEER_TRIM;
+    if (steer_trim < -MAX_STEER_TRIM) steer_trim = -MAX_STEER_TRIM;
+
+    // Prepare dynamic swing targets
+    int16_t dynamic_pos1[6];
+    int16_t dynamic_pos2[6];
+
+    for (int8_t i = 0; i < 6; i++) {
+        dynamic_pos1[i] = swing_pos1[i];
+        dynamic_pos2[i] = swing_pos2[i];
+    }
+
+    // Modulate middle legs (CH5 = index 1, CH2 = index 4)
+    dynamic_pos1[4] -= steer_trim; // CH2
+    dynamic_pos1[1] += steer_trim; // CH5
+
+    dynamic_pos2[1] -= steer_trim; // CH5
+    dynamic_pos2[4] += steer_trim; // CH2
+
+    // --- PHASE 1 ---
+    Smooth_Move(swing_channels, dynamic_pos2, dynamic_pos1, 6, 25, 20);
+    HAL_Delay(30);
+
+    // Weight transfer: Tripod A DOWN (375), Tripod B UP (250)
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    HAL_Delay(30);
+
+    // --- PHASE 2 ---
+    Smooth_Move(swing_channels, dynamic_pos1, dynamic_pos2, 6, 25, 20);
+    HAL_Delay(30);
+
+    // Weight transfer: Tripod B DOWN (375), Tripod A UP (250)
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    HAL_Delay(30);
+}
+
+
 
 
 float Calculate_Line_Error(void) {
