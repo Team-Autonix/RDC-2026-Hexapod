@@ -40,6 +40,9 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+
+#define RX_BUFFER_SIZE 125
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -75,6 +78,25 @@ static void MX_I2C3_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+uint8_t rx_char;
+volatile uint8_t start = 0;
+volatile uint8_t message_ready = 0;
+volatile uint8_t message_ready_analog = 0;
+volatile uint8_t message_ready_digital = 0;
+volatile uint8_t  message_ready_analog_1 = 0;
+
+uint16_t sensor_analog[8];
+uint16_t sensor_digital[8];
+
+uint8_t buffer_index = 0;
+uint8_t final_buffer_index = 0;
+
+char buffer[RX_BUFFER_SIZE];
+char final_buffer[RX_BUFFER_SIZE];
+char final_buffer_analog[RX_BUFFER_SIZE];
+char final_buffer_digital[RX_BUFFER_SIZE];
+
 
 int _write(int file, char *ptr, int len)
 {
@@ -158,6 +180,12 @@ int main(void)
   
   Gait_Init();
   
+  if (HAL_UART_Receive_IT(&huart2, &rx_char, 1) != HAL_OK)
+  {
+      printf("UART RX start failed\r\n");
+  }
+  LineSensor_RequestAnalog(&huart2);
+
   
 
 
@@ -175,7 +203,25 @@ int main(void)
 
   while (1)
   {
+	  // printf("hello\r\n");
+
+
+
+
+	  	  if (message_ready_analog == 1){
+	  		  ParseAnalog(final_buffer_analog, sensor_analog);
+	  		  for (int i = 0; i < RX_BUFFER_SIZE; i++)
+	  		  {
+	  		      printf("%c", final_buffer_analog[i]);
+	  		  }
+	  		  printf("\r\n");
+	  		message_ready_analog = 0;
+	  	  }
+
     /* USER CODE END WHILE */
+
+
+
 
     /* USER CODE BEGIN 3 */
   }
@@ -635,6 +681,12 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 
         HAL_UART_Receive_IT(&huart2, &rx_char, 1);
     }
+}
+
+void LineSensor_RequestAnalog(UART_HandleTypeDef *huart)
+{
+    char cmd[] = "$0,1,0#";   // command for digital output
+    HAL_UART_Transmit(huart, (uint8_t*)cmd, sizeof(cmd)-1, 100);
 }
 
 /* USER CODE END 4 */

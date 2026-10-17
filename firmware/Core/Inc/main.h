@@ -58,6 +58,8 @@ void Gait_Init(void);
 void Gait_Step_Forward(void);
 void Gait_Turn_Left(void);
 void Gait_Turn_Right(void);
+void LineSensor_RequestAnalog(UART_HandleTypeDef *huart);
+void ParseAnalog(char *msg, uint16_t values[8]);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
