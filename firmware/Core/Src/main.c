@@ -117,50 +117,57 @@ int main(void)
   PCA9685_Init(&hi2c2);
   PCA9685_SetPWMFreq(&hi2c2, 50);
 
-// <<<<<<< Updated upstream
-//   PCA9685_SetPWM(&hi2c2, 1, 0, 375);
-//   PCA9685_SetPWM(&hi2c2, 2, 0, 375);
-//   PCA9685_SetPWM(&hi2c2, 7, 0, 375);
-//   HAL_Delay(20);
-// =======
+  // --- Swing Offset (40 ticks = 15 degrees) ---
+  const int16_t SWING_OFFSET = 40;
 
+  // --- Neutral Calibrated Center for Horizontal Servos ---
+  // Channels:                 CH1   CH5   CH3   CH6   CH2   CH4
+  int8_t  swing_channels[6] = {  1,    5,    3,    6,    2,    4};
+  int16_t swing_neutral[6]  = {490,  375,  270,  300,  375,  490};
 
+  // Working arrays for gait interpolation
+  int16_t swing_pos1[6]; // Tripod A Backward, Tripod B Forward
+  int16_t swing_pos2[6]; // Tripod A Forward,  Tripod B Backward
 
-//   PCA9685_SetPWM(&hi2c2, 1, 0, 375);
-//   PCA9685_SetPWM(&hi2c2, 2, 0, 375);
-//   PCA9685_SetPWM(&hi2c2, 7, 0, 375);
-//   // HAL_Delay(20);
+  // --- Vertical Servos (Up = 250, Down = 375) ---
+  // Tripod A (Legs 1, 5, 3) -> Verticals: 7, 11, 9
+  int8_t  vertA_channels[3] = {7, 11, 9};
+  int16_t vertA_up[3]       = {250, 250, 250};
+  int16_t vertA_down[3]     = {375, 375, 375};
 
-//   // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
-//   // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
-//   // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
-//   // PCA9685_SetPWM(&hi2c2, 0, 0, 300);
+  // Tripod B (Legs 6, 2, 4) -> Verticals: 12, 8, 10
+  int8_t  vertB_channels[3] = {12, 8, 10};
+  int16_t vertB_up[3]       = {250, 250, 250};
+  int16_t vertB_down[3]     = {375, 375, 375};
 
+    // Turn Left arrays
+  int16_t turnL_pos1[6];
+  int16_t turnL_pos2[6];
 
-// >>>>>>> Stashed changes
+  // Turn Right arrays
+  int16_t turnR_pos1[6];
+  int16_t turnR_pos2[6];
   
-
-
-
-
+  Gait_Init();
+  
   
 
 
   /* USER CODE END 2 */
 
   /* Infinite loop */
-  /* USER CODE BEGIN WHILE */
+  /* USER CODE BEGIN WHILE 
     PCA9685_SetPWM(&hi2c2, 8, 0, 375);
     PCA9685_SetPWM(&hi2c2, 10, 0, 375);
     PCA9685_SetPWM(&hi2c2, 12, 0, 375);
-    HAL_Delay(1000);
+    HAL_Delay(1000);*/
 
   while (1)
   {
     /* USER CODE END WHILE */
-    
+    Gait_Step_Forward();
 
-    PCA9685_SetPWM(&hi2c2, 1, 0, 490 + 40);
+    /*PCA9685_SetPWM(&hi2c2, 1, 0, 490 + 40);
     PCA9685_SetPWM(&hi2c2, 5, 0, 375 - 40);
     PCA9685_SetPWM(&hi2c2, 3, 0, 270 + 40);
 
@@ -195,7 +202,7 @@ int main(void)
 
     PCA9685_SetPWM(&hi2c2, 12, 0, 250);
     PCA9685_SetPWM(&hi2c2, 8, 0, 250);
-    PCA9685_SetPWM(&hi2c2, 10, 0, 250);
+    PCA9685_SetPWM(&hi2c2, 10, 0, 250);*/
 
 
 
@@ -463,9 +470,138 @@ static void MX_GPIO_Init(void)
 
 /* USER CODE BEGIN 4 */
 
+void Smooth_Move(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t count, int16_t steps, int32_t step_delay_ms)
+{
+    for (int16_t i = 1; i <= steps; i++)
+    {
+        for (int8_t ch = 0; ch < count; ch++)
+        {
+            int32_t current_val = (int32_t)from_vals[ch] + (((int32_t)to_vals[ch] - (int32_t)from_vals[ch]) * i) / steps;
+            PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)current_val);
+        }
+        HAL_Delay(step_delay_ms);
+    }
+}
+
+void Gait_Init(void)
+{
+   // pos1: Tripod A (CH1, CH5, CH3) moves FORWARD | Tripod B (CH6, CH2, CH4) moves BACKWARD
+    swing_pos1[0] = swing_neutral[0] - SWING_OFFSET; // CH1 (Tripod A - Fwd):  490 - 40
+    swing_pos1[1] = swing_neutral[1] + SWING_OFFSET; // CH5 (Tripod A - Fwd):  375 + 40
+    swing_pos1[2] = swing_neutral[2] - SWING_OFFSET; // CH3 (Tripod A - Fwd):  270 - 40
+    swing_pos1[3] = swing_neutral[3] - SWING_OFFSET; // CH6 (Tripod B - Back): 300 - 40
+    swing_pos1[4] = swing_neutral[4] + SWING_OFFSET; // CH2 (Tripod B - Back): 375 + 40
+    swing_pos1[5] = swing_neutral[5] - SWING_OFFSET; // CH4 (Tripod B - Back): 490 - 40
+
+    // pos2: Tripod A (CH1, CH5, CH3) moves BACKWARD | Tripod B (CH6, CH2, CH4) moves FORWARD
+    swing_pos2[0] = swing_neutral[0] + SWING_OFFSET; // CH1 (Tripod A - Back): 490 + 40
+    swing_pos2[1] = swing_neutral[1] - SWING_OFFSET; // CH5 (Tripod A - Back): 375 - 40
+    swing_pos2[2] = swing_neutral[2] + SWING_OFFSET; // CH3 (Tripod A - Back): 270 + 40
+    swing_pos2[3] = swing_neutral[3] + SWING_OFFSET; // CH6 (Tripod B - Fwd):  300 + 40
+    swing_pos2[4] = swing_neutral[4] - SWING_OFFSET; // CH2 (Tripod B - Fwd):  375 - 40
+    swing_pos2[5] = swing_neutral[5] + SWING_OFFSET; // CH4 (Tripod B - Fwd):  490 + 40
+
+    /* --- Turn Right Configurations --- */
+    // Left side legs push backward / swing forward, Right side legs push forward / swing backward
+    // Pos 1: Tripod A in air, Tripod B on ground
+    turnR_pos1[0] = swing_neutral[0] - SWING_OFFSET; // CH1 (Left Front - A):  Fwd
+    turnR_pos1[1] = swing_neutral[1] - SWING_OFFSET; // CH5 (Right Mid - A):   Back
+    turnR_pos1[2] = swing_neutral[2] - SWING_OFFSET; // CH3 (Left Rear - A):   Fwd
+    turnR_pos1[3] = swing_neutral[3] + SWING_OFFSET; // CH6 (Right Front - B): Fwd
+    turnR_pos1[4] = swing_neutral[4] + SWING_OFFSET; // CH2 (Left Mid - B):    Back
+    turnR_pos1[5] = swing_neutral[5] + SWING_OFFSET; // CH4 (Right Rear - B):  Fwd
+
+    // Pos 2: Inverse of Pos 1
+    turnR_pos2[0] = swing_neutral[0] + SWING_OFFSET; // CH1: Back
+    turnR_pos2[1] = swing_neutral[1] + SWING_OFFSET; // CH5: Fwd
+    turnR_pos2[2] = swing_neutral[2] + SWING_OFFSET; // CH3: Back
+    turnR_pos2[3] = swing_neutral[3] - SWING_OFFSET; // CH6: Back
+    turnR_pos2[4] = swing_neutral[4] - SWING_OFFSET; // CH2: Fwd
+    turnR_pos2[5] = swing_neutral[5] - SWING_OFFSET; // CH4: Back
+
+    // Set all horizontal servos to calibrated neutral
+    for (int8_t i = 0; i < 6; i++) {
+        PCA9685_SetPWM(&hi2c2, (uint8_t)swing_channels[i], 0, (uint16_t)swing_neutral[i]);
+    }
+
+    // Initial stance: Tripod A lifted in air (250), Tripod B planted on ground (375)
+    for (int8_t i = 0; i < 3; i++) {
+        PCA9685_SetPWM(&hi2c2, (uint8_t)vertA_channels[i], 0, (uint16_t)vertA_up[i]);   // 250 (UP)
+        PCA9685_SetPWM(&hi2c2, (uint8_t)vertB_channels[i], 0, (uint16_t)vertB_down[i]); // 375 (DOWN)
+    }
+    HAL_Delay(500);
+}
+
+void Gait_Step_Forward(void)
+{
+    // 1. Tripod A swings FORWARD in air, Tripod B pushes BACKWARD on ground
+    Smooth_Move(swing_channels, swing_pos2, swing_pos1, 6, 25, 20);
+    HAL_Delay(50);
+
+    // 2. Transfer weight: Tripod A touches DOWN (375), Tripod B lifts UP (250)
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    HAL_Delay(50);
+
+    // 3. Tripod B swings FORWARD in air, Tripod A pushes BACKWARD on ground
+    Smooth_Move(swing_channels, swing_pos1, swing_pos2, 6, 25, 20);
+    HAL_Delay(50);
+
+    // 4. Transfer weight: Tripod B touches DOWN (375), Tripod A lifts UP (250)
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    HAL_Delay(50);
+}
+
+/*
+ * @brief Executes one step rotating counter-clockwise (Left)
+ */
+void Gait_Turn_Left(void)
+{
+    // Phase 1: Tripod A moves in air to turnL_pos1, Tripod B pushes on ground
+    Smooth_Move(swing_channels, turnL_pos2, turnL_pos1, 6, 25, 20);
+    HAL_Delay(50);
+
+    // Transfer weight: Tripod A down (375), Tripod B up (250)
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    HAL_Delay(50);
+
+    // Phase 2: Tripod B moves in air to turnL_pos2, Tripod A pushes on ground
+    Smooth_Move(swing_channels, turnL_pos1, turnL_pos2, 6, 25, 20);
+    HAL_Delay(50);
+
+    // Transfer weight: Tripod B down (375), Tripod A up (250)
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    HAL_Delay(50);
+}
+
+
+void Gait_Turn_Right(void)
+{
+    // Phase 1: Tripod A moves in air to turnR_pos1, Tripod B pushes on ground
+    Smooth_Move(swing_channels, turnR_pos2, turnR_pos1, 6, 25, 20);
+    HAL_Delay(50);
+
+    // Transfer weight: Tripod A down (375), Tripod B up (250)
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    HAL_Delay(50);
+
+    // Phase 2: Tripod B moves in air to turnR_pos2, Tripod A pushes on ground
+    Smooth_Move(swing_channels, turnR_pos1, turnR_pos2, 6, 25, 20);
+    HAL_Delay(50);
+
+    // Transfer weight: Tripod B down (375), Tripod A up (250)
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    HAL_Delay(50);
+}
+
 /* USER CODE END 4 */
 
-/**
+/*
   * @brief  This function is executed in case of error occurrence.
   * @retval None
   */
