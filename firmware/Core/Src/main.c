@@ -604,6 +604,36 @@ void Gait_Turn_Right(void)
     HAL_Delay(50);
 }
 
+
+void ParseAnalog(char *msg, uint16_t values[8])
+{
+    int v[8];
+
+    sscanf(msg,
+           "$A,x1:%d,x2:%d,x3:%d,x4:%d,x5:%d,x6:%d,x7:%d,x8:%d#",
+           &v[0], &v[1], &v[2], &v[3],
+           &v[4], &v[5], &v[6], &v[7]);
+
+    for(int i = 0; i < 8; i++)
+    {
+        values[i] = (uint16_t)v[i];
+    }
+}
+
+void ParseDigital(char *msg, uint16_t values[8])
+{
+    int v[8];
+
+    sscanf(msg,
+           "$D,x1:%d,x2:%d,x3:%d,x4:%d,x5:%d,x6:%d,x7:%d,x8:%d#",
+           &v[0], &v[1], &v[2], &v[3],
+           &v[4], &v[5], &v[6], &v[7]);
+
+    for(int i = 0; i < 8; i++)
+    {
+        values[i] = (uint16_t)v[i];
+    }
+}
 /* USER CODE END 4 */
 
 /*
