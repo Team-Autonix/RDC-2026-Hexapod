@@ -41,8 +41,8 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define MAX_STEER_TRIM  40
-
 #define RX_BUFFER_SIZE 125
+#define DEBOUNCE_TIME 20
 
 /* USER CODE END PD */
 
@@ -62,6 +62,11 @@ UART_HandleTypeDef huart6;
 
 /* USER CODE BEGIN PV */
 
+typedef struct {
+    uint8_t state;       // 0 = idle, 1 = debounce, 2 = pressed
+    uint32_t lastTick;
+} Button_t;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -76,6 +81,7 @@ static void MX_I2C3_Init(void);
 /* USER CODE BEGIN PFP */
 void Gait_Turn_Proportional(float line_error);
 void Line_Follow_Step(float line_error);
+uint8_t Button_UpdateMulti(uint8_t idx);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -94,6 +100,11 @@ volatile uint8_t message_ready = 0;
 volatile uint8_t message_ready_analog = 0;
 volatile uint8_t message_ready_digital = 0;
 volatile uint8_t  message_ready_analog_1 = 0;
+
+Button_t buttons[4] = {0};
+
+GPIO_TypeDef* BUTTON_PORT[4] = {GPIOA, GPIOB, GPIOB, GPIOB};
+uint16_t BUTTON_PIN[4] = {GPIO_PIN_6, GPIO_PIN_0, GPIO_PIN_1, GPIO_PIN_2};
 
 uint16_t sensor_analog[8];
 uint16_t sensor_digital[8];
@@ -146,6 +157,8 @@ int16_t turnL_pos2[6];
 // Turn Right arrays
 int16_t turnR_pos1[6];
 int16_t turnR_pos2[6];
+
+
 
 
 
@@ -214,7 +227,28 @@ int main(void)
 //    PCA9685_SetPWM(&hi2c2, 12, 0, 400);
 //    HAL_Delay(1000);
 
+  uint8_t exit_idle_mode = 0;
 
+  while (!exit_idle_mode) {
+
+      for (uint8_t i = 0; i < 4; i++) {
+          if (Button_UpdateMulti(i)) {
+              if (i == 0) {
+            	  exit_idle_mode = 1;
+            	  HAL_Delay(2000);
+              }
+              if (i == 1) {
+            	  printf("Button 1 pressed\r\n");
+              }
+              if (i == 2) {
+            	  printf("Button 2 pressed\r\n");
+              }
+              if (i == 3) {
+            	  printf("Button 3 pressed\r\n");
+              }
+          }
+      }
+  }
 
 
   while (1)
@@ -270,9 +304,6 @@ int main(void)
 
 
     /* USER CODE END WHILE */
-
-
-
 
     /* USER CODE BEGIN 3 */
   }
@@ -528,10 +559,23 @@ static void MX_USART6_UART_Init(void)
   */
 static void MX_GPIO_Init(void)
 {
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
 
   /* GPIO Ports Clock Enable */
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
+
+  /*Configure GPIO pin : PA6 */
+  GPIO_InitStruct.Pin = GPIO_PIN_6;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PB0 PB1 PB2 */
+  GPIO_InitStruct.Pin = GPIO_PIN_0|GPIO_PIN_1|GPIO_PIN_2;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
 }
 
@@ -666,6 +710,57 @@ void Gait_Turn_Proportional(float line_error)
     Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
     Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
     HAL_Delay(30);
+}
+
+uint8_t Button_UpdateMulti(uint8_t idx)
+{
+    // read the button state
+	uint8_t pressed;
+	if (HAL_GPIO_ReadPin(BUTTON_PORT[idx], BUTTON_PIN[idx]) == GPIO_PIN_RESET){
+		pressed = 1;
+	}
+	else{
+		pressed = 0;
+	}
+    uint32_t now = HAL_GetTick();
+
+    // IDLE
+    if (buttons[idx].state == 0)
+    {
+        if (pressed)
+        {
+            buttons[idx].state = 1;
+            buttons[idx].lastTick = now;
+        }
+    }
+
+    // DEBOUNCE
+    if (buttons[idx].state == 1)
+    {
+        if ((now - buttons[idx].lastTick) >= DEBOUNCE_TIME)
+        {
+            if (pressed)
+            {
+                buttons[idx].state = 2;
+                return 1;  // one press detected
+            }
+            else
+            {
+                buttons[idx].state = 0;  // false trigger
+            }
+        }
+    }
+
+    // PRESSED
+    if (buttons[idx].state == 2)
+    {
+        if (!pressed)
+        {
+            buttons[idx].state = 0;  // released
+        }
+    }
+
+    return 0;
 }
 
 void Line_Follow_Step(float line_error)
