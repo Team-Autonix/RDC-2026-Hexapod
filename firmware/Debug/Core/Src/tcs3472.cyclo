@@ -1,0 +1,11 @@
+../Core/Src/tcs3472.c:58:19:TCS3472_setup	1
+../Core/Src/tcs3472.c:64:19:_TCS3472_init	4
+../Core/Src/tcs3472.c:81:19:TCS3472_readId	1
+../Core/Src/tcs3472.c:85:19:TCS3472_enable	3
+../Core/Src/tcs3472.c:92:19:TCS3472_disable	3
+../Core/Src/tcs3472.c:100:19:TCS3472_setIntegrationTime	1
+../Core/Src/tcs3472.c:104:19:TCS3472_setGain	1
+../Core/Src/tcs3472.c:108:19:TCS3472_readColor	5
+../Core/Src/tcs3472.c:116:19:_TCS3472_read8bitReg	3
+../Core/Src/tcs3472.c:133:19:_TCS3472_read16bitReg	3
+../Core/Src/tcs3472.c:153:19:_TCS3472_write8bitReg	1

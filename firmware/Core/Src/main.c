@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "VL53L0X.h"
+#include "tcs3472.h"
 
 /* USER CODE END Includes */
 
@@ -82,6 +83,9 @@ static void MX_I2C3_Init(void);
 void Gait_Turn_Proportional(float line_error);
 void Line_Follow_Step(float line_error);
 uint8_t Button_UpdateMulti(uint8_t idx);
+static const char* detectColorName(const TCS3472_Color* c);
+void I2C_Scan(I2C_HandleTypeDef *hi2c);
+void Color_Sensor_Check();
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -121,11 +125,30 @@ const uint8_t sensor_weights[8] = {10, 20, 30, 40, 50, 60, 70, 80};
 const float SETPOINT = 45.0f;          // Ideal center line position
 const float ERROR_TOLERANCE = 2.5f;
 
+TCS3472 tcs;
+
 
 int _write(int file, char *ptr, int len)
 {
     HAL_UART_Transmit(&huart6, (uint8_t*)ptr, len, 100);
     return len;
+}
+
+static const char* detectColorName(const TCS3472_Color* c) {
+  if (c->c < 50)    return "NO OBJECT / DARK";
+  if (c->c > 60000) return "TOO BRIGHT";
+
+
+  uint32_t r = (uint32_t)c->r * 100 / c->c;
+  uint32_t g = (uint32_t)c->g * 100 / c->c;
+  uint32_t b = (uint32_t)c->b * 100 / c->c;
+
+  //const uint32_t margin = 8;                     // calibrate
+
+  if (r > g && r > b) return "RED";
+  if (g > r && g > b) return "GREEN";
+  if (b > r && b > g) return "BLUE";
+  return "UNKNOWN";
 }
 // --- Swing Offset (40 ticks = 15 degrees) ---
 const int16_t SWING_OFFSET = 40;
@@ -212,8 +235,8 @@ int main(void)
   }
   LineSensor_RequestAnalog(&huart2);
 
-  
-
+  I2C_Scan(&hi2c1);
+  I2C_Scan(&hi2c2);
 
   /* USER CODE END 2 */
 
@@ -227,6 +250,14 @@ int main(void)
 //    PCA9685_SetPWM(&hi2c2, 12, 0, 400);
 //    HAL_Delay(1000);
 
+  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
+    printf("TCS setup: %d\r\n", (int)st);
+    if (st == HAL_OK) {
+        TCS3472_setIntegrationTime(&tcs, 0xEB);
+        TCS3472_setGain(&tcs, TCS3472_REG_CONTROL_AGAIN_4X);
+        TCS3472_enable(&tcs);
+        HAL_Delay(60);
+     }
   uint8_t exit_idle_mode = 0;
 
   while (!exit_idle_mode) {
@@ -239,6 +270,16 @@ int main(void)
               }
               if (i == 1) {
             	  printf("Button 1 pressed\r\n");
+            	  while(1){
+            	        TCS3472_Color col;
+            	        if (TCS3472_readColor(&tcs, &col) == HAL_OK) {
+            	            printf("C=%u R=%u G=%u B=%u -> %s\r\n",
+            	                   col.c, col.r, col.g, col.b, detectColorName(&col));
+            	        } else {
+            	            printf("read error\r\n");
+            	        }
+            	        HAL_Delay(200);
+            	  }
               }
               if (i == 2) {
             	  printf("Button 2 pressed\r\n");
@@ -664,6 +705,29 @@ void Gait_Init(void)
     HAL_Delay(500);
 }
 
+
+
+void I2C_Scan(I2C_HandleTypeDef *hi2c)
+{
+    uint8_t i;
+    HAL_StatusTypeDef result;
+
+    printf("Scanning I2C bus...\r\n");
+
+    for (i = 1; i < 128; i++)
+    {
+        /* HAL expects 7-bit address left-shifted by 1 */
+        result = HAL_I2C_IsDeviceReady(hi2c, (uint16_t)(i << 1), 2, 10);
+
+        if (result == HAL_OK)
+        {
+            printf("I2C device found at address: 0x%02X\r\n", i);
+        }
+    }
+
+    printf("I2C scan complete\r\n");
+}
+
 void Gait_Turn_Proportional(float line_error)
 {
     float err = line_error * TURN_DIR;
@@ -947,7 +1011,18 @@ void Gait_Step_Forward_With_Line(float line_error, float Kp)
     HAL_Delay(30);
 }
 
-
+void Color_Sensor_Check(){
+	  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
+	  if (st != HAL_OK) {
+	      printf("TCS3472 setup failed: %d (I2C err 0x%lX)\r\n", st, HAL_I2C_GetError(&hi2c2));
+	  } else {
+	      TCS3472_setIntegrationTime(&tcs, 0xD5);
+	      TCS3472_setGain(&tcs, TCS3472_REG_CONTROL_AGAIN_4X);
+	      TCS3472_enable(&tcs);
+	      HAL_Delay(120);
+	      printf("TCS3472 ready\r\n");
+	  }
+}
 
 
 float Calculate_Line_Error(void) {
