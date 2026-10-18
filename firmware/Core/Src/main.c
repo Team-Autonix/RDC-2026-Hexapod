@@ -68,6 +68,10 @@ typedef struct {
     uint32_t lastTick;
 } Button_t;
 
+TCS3472 tcs;
+statInfo_t_VL53L0X tofStats;
+char msg[64];
+char btMsg[64];
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -86,6 +90,8 @@ uint8_t Button_UpdateMulti(uint8_t idx);
 static const char* detectColorName(const TCS3472_Color* c);
 void I2C_Scan(I2C_HandleTypeDef *hi2c);
 void Color_Sensor_Check();
+void Print_IR_Array(void);
+void Update_Sensors();
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -165,13 +171,13 @@ int16_t swing_pos2[6]; // Tripod A Forward,  Tripod B Backward
 // --- Vertical Servos (Up = 250, Down = 375) ---
 // Tripod A (Legs 1, 5, 3) -> Verticals: 7, 11, 9
 int8_t  vertA_channels[3] = {7, 11, 9};
-int16_t vertA_up[3]       = {310, 150, 250};
-int16_t vertA_down[3]     = {445, 275, 375};
+int16_t vertA_up[3]       = {320, 250, 250};
+int16_t vertA_down[3]     = {445, 375, 375};
 
 // Tripod B (Legs 6, 2, 4) -> Verticals: 12, 8, 10
 int8_t  vertB_channels[3] = {12, 8, 10};
-int16_t vertB_up[3]       = {250, 250, 250};
-int16_t vertB_down[3]     = {400, 375, 375};
+int16_t vertB_up[3]       = {325, 250, 250};
+int16_t vertB_down[3]     = {450, 375, 375};
 
   // Turn Left arrays
 int16_t turnL_pos1[6];
@@ -228,6 +234,14 @@ int main(void)
 
   
   Gait_Init();
+//  PCA9685_SetPWM(&hi2c2, 7, 0, 445);
+//
+//  PCA9685_SetPWM(&hi2c2, 9, 0, 375);
+//
+//  PCA9685_SetPWM(&hi2c2, 11, 0, 300);
+//  PCA9685_SetPWM(&hi2c2, 8, 0, 250);
+//  PCA9685_SetPWM(&hi2c2, 10, 0, 250);
+//  PCA9685_SetPWM(&hi2c2, 12, 0, 275);
   
   if (HAL_UART_Receive_IT(&huart2, &rx_char, 1) != HAL_OK)
   {
@@ -250,6 +264,13 @@ int main(void)
 //    PCA9685_SetPWM(&hi2c2, 12, 0, 400);
 //    HAL_Delay(1000);
 
+  setTimeout(500);
+    if (!initVL53L0X(1, &hi2c1)) {
+        printf("VL53L0X init FAILED\r\n");
+        while (1);
+    }
+    startContinuous(0);
+
   HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
     printf("TCS setup: %d\r\n", (int)st);
     if (st == HAL_OK) {
@@ -261,6 +282,11 @@ int main(void)
   uint8_t exit_idle_mode = 0;
 
   while (!exit_idle_mode) {
+
+	  Update_Sensors();
+	  printf("%d %d %d %d %d %d %d %d\r\n", sensor_analog[0], sensor_analog[1], sensor_analog[2], sensor_analog[3],
+	         sensor_analog[4], sensor_analog[5], sensor_analog[6], sensor_analog[7]);
+	  //Print_IR_Array();
 
       for (uint8_t i = 0; i < 4; i++) {
           if (Button_UpdateMulti(i)) {
@@ -282,18 +308,66 @@ int main(void)
             	  }
               }
               if (i == 2) {
-            	  printf("Button 2 pressed\r\n");
+          	      printf("Button 2 pressed\r\n");
+            	  while(1){
+
+              		uint16_t dist = readRangeContinuousMillimeters(&tofStats)-40;
+              		int len;
+
+              		if (timeoutOccurred()) {
+              		    len = snprintf(btMsg, sizeof(btMsg), "Dist=TIMEOUT\r\n");
+              		} else {
+              		    len = snprintf(btMsg, sizeof(btMsg), "Dist=%u mm\r\n", dist);
+              		}
+
+              		printf("%s", btMsg);                                     // serial terminal (USART2)
+              		HAL_UART_Transmit(&huart6, (uint8_t*)btMsg, len, 100);   // Bluetooth (USART6)
+
+              		HAL_Delay(100);
+            	  }
+            	  }
               }
               if (i == 3) {
-            	  printf("Button 3 pressed\r\n");
+            	  //printf("Button 3 pressed\r\n");
               }
           }
-      }
+
   }
 
 
   while (1)
   {
+
+
+//	  PCA9685_SetPWM(&hi2c2, 8, 0, 375);
+//	  PCA9685_SetPWM(&hi2c2, 10, 0, 375);
+//	  PCA9685_SetPWM(&hi2c2, 12, 0, 40);
+//
+//	  HAL_Delay(2000);
+//
+//	  PCA9685_SetPWM(&hi2c2, 7, 0, 320);
+//
+//	  PCA9685_SetPWM(&hi2c2, 9, 0, 250);
+//
+//	  PCA9685_SetPWM(&hi2c2, 11, 0, 175);
+//
+//	  HAL_Delay(2000);
+//
+//	  PCA9685_SetPWM(&hi2c2, 7, 0, 445);
+//
+//	  PCA9685_SetPWM(&hi2c2, 9, 0, 375);
+//
+//	  PCA9685_SetPWM(&hi2c2, 11, 0, 300);
+//	  HAL_Delay(2000);
+//
+//	  PCA9685_SetPWM(&hi2c2, 8, 0, 250);
+//	  PCA9685_SetPWM(&hi2c2, 10, 0, 250);
+//	  PCA9685_SetPWM(&hi2c2, 12, 0, 275);
+//
+//	  HAL_Delay(2000);
+
+
+
 
 	    Update_Sensors();
 
@@ -836,6 +910,15 @@ void Line_Follow_Step(float line_error)
     } else {
         Gait_Turn_Proportional(line_error);
     }
+}
+
+void Print_IR_Array(void)
+{
+    printf("IR: %4u %4u %4u %4u %4u %4u %4u %4u\r\n",
+           (unsigned)sensor_analog[0], (unsigned)sensor_analog[1],
+           (unsigned)sensor_analog[2], (unsigned)sensor_analog[3],
+           (unsigned)sensor_analog[4], (unsigned)sensor_analog[5],
+           (unsigned)sensor_analog[6], (unsigned)sensor_analog[7]);
 }
 
 void Gait_Step_Forward(void)
