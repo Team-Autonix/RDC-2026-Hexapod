@@ -98,8 +98,8 @@ void Update_Sensors();
 /* USER CODE BEGIN 0 */
 
 #define LINE_DEADBAND     6.0f    // |error| below this -> walk straight
-#define TURN_GAIN         0.20f   // scale per unit of error (full turn at ~ deadband + 20)
-#define TURN_MIN_SCALE    0.30f   // smallest turn amplitude once outside the deadband
+#define TURN_GAIN         0.25f   // scale per unit of error (full turn at ~ deadband + 20)
+#define TURN_MIN_SCALE    0.40f   // smallest turn amplitude once outside the deadband
 #define TURN_DIR          -1       // flip to -1 if the robot turns the wrong way
 
 int16_t pwm_last[16];             // last commanded PWM value per PCA9685 channel
@@ -176,8 +176,8 @@ int16_t vertA_down[3]     = {445, 375, 375};
 
 // Tripod B (Legs 6, 2, 4) -> Verticals: 12, 8, 10
 int8_t  vertB_channels[3] = {12, 8, 10};
-int16_t vertB_up[3]       = {325, 250, 250};
-int16_t vertB_down[3]     = {450, 375, 375};
+int16_t vertB_up[3]       = {350, 250, 225};
+int16_t vertB_down[3]     = {475, 375, 350};
 
   // Turn Left arrays
 int16_t turnL_pos1[6];
@@ -234,6 +234,14 @@ int main(void)
 
   
   Gait_Init();
+
+
+  //Get_the_ball();
+  //HAL_Delay(2000);
+  //Drop_the_ball();
+
+
+
 //  PCA9685_SetPWM(&hi2c2, 7, 0, 445);
 //
 //  PCA9685_SetPWM(&hi2c2, 9, 0, 375);
@@ -253,16 +261,18 @@ int main(void)
   I2C_Scan(&hi2c2);
 
   /* USER CODE END 2 */
-
-  /* Infinite loop */
+/*
+  while(1){
+	    PCA9685_SetPWM(&hi2c2, 7, 0, 445);
+	    PCA9685_SetPWM(&hi2c2, 8, 0, 375);
+	    PCA9685_SetPWM(&hi2c2, 9, 0, 375);
+	    PCA9685_SetPWM(&hi2c2, 10, 0, 350);
+	    PCA9685_SetPWM(&hi2c2, 11, 0, 225);
+	    PCA9685_SetPWM(&hi2c2, 12, 0, 475);
+	    HAL_Delay(1000);
+  } */
   /* USER CODE BEGIN WHILE */
-//    PCA9685_SetPWM(&hi2c2, 7, 0, 445);
-//    PCA9685_SetPWM(&hi2c2, 8, 0, 375);
-//    PCA9685_SetPWM(&hi2c2, 9, 0, 375);
-//    PCA9685_SetPWM(&hi2c2, 10, 0, 100);
-//    PCA9685_SetPWM(&hi2c2, 11, 0, 425);
-//    PCA9685_SetPWM(&hi2c2, 12, 0, 400);
-//    HAL_Delay(1000);
+
 
   setTimeout(500);
     if (!initVL53L0X(1, &hi2c1)) {
@@ -283,60 +293,81 @@ int main(void)
 
   while (!exit_idle_mode) {
 
-	  Update_Sensors();
-	  printf("%d %d %d %d %d %d %d %d\r\n", sensor_analog[0], sensor_analog[1], sensor_analog[2], sensor_analog[3],
-	         sensor_analog[4], sensor_analog[5], sensor_analog[6], sensor_analog[7]);
-	  //Print_IR_Array();
+      Update_Sensors();
+      printf("%d %d %d %d %d %d %d %d\r\n", sensor_analog[0], sensor_analog[1], sensor_analog[2], sensor_analog[3],
+             sensor_analog[4], sensor_analog[5], sensor_analog[6], sensor_analog[7]);
 
       for (uint8_t i = 0; i < 4; i++) {
           if (Button_UpdateMulti(i)) {
+
               if (i == 0) {
-            	  exit_idle_mode = 1;
-            	  HAL_Delay(2000);
+                  exit_idle_mode = 1;
+                  HAL_Delay(2000);
               }
+
               if (i == 1) {
-            	  printf("Button 1 pressed\r\n");
-            	  while(1){
-            	        TCS3472_Color col;
-            	        if (TCS3472_readColor(&tcs, &col) == HAL_OK) {
-            	            printf("C=%u R=%u G=%u B=%u -> %s\r\n",
-            	                   col.c, col.r, col.g, col.b, detectColorName(&col));
-            	        } else {
-            	            printf("read error\r\n");
-            	        }
-            	        HAL_Delay(200);
-            	  }
+                  printf("Button 1 pressed - color mode ON\r\n");
+                  HAL_Delay(300);                       // debounce the entry press
+
+                  while (1) {
+                      // press button 1 again -> leave this mode
+                      if (Button_UpdateMulti(2)||Button_UpdateMulti(1)) {
+                          printf("Button 1 pressed - color mode OFF\r\n");
+                          HAL_Delay(300);               // debounce the exit press
+                          break;
+                      }
+
+                      TCS3472_Color col;
+                      if (TCS3472_readColor(&tcs, &col) == HAL_OK) {
+                          printf("C=%u R=%u G=%u B=%u -> %s\r\n",
+                                 col.c, col.r, col.g, col.b, detectColorName(&col));
+                      } else {
+                          printf("read error\r\n");
+                      }
+                      HAL_Delay(200);
+                  }
               }
+
               if (i == 2) {
-          	      printf("Button 2 pressed\r\n");
-            	  while(1){
+                  printf("Button 2 pressed - distance mode ON\r\n");
+                  HAL_Delay(300);                       // debounce the entry press
 
-              		uint16_t dist = readRangeContinuousMillimeters(&tofStats)-40;
-              		int len;
+                  while (1) {
+                      // press button 2 again -> leave this mode
+                      if (Button_UpdateMulti(2)||Button_UpdateMulti(1)) {
+                          printf("Button 2 pressed - distance mode OFF\r\n");
+                          HAL_Delay(300);               // debounce the exit press
+                          break;
+                      }
 
-              		if (timeoutOccurred()) {
-              		    len = snprintf(btMsg, sizeof(btMsg), "Dist=TIMEOUT\r\n");
-              		} else {
-              		    len = snprintf(btMsg, sizeof(btMsg), "Dist=%u mm\r\n", dist);
-              		}
+                      uint16_t dist = readRangeContinuousMillimeters(&tofStats) - 40;
+                      int len;
 
-              		printf("%s", btMsg);                                     // serial terminal (USART2)
-              		HAL_UART_Transmit(&huart6, (uint8_t*)btMsg, len, 100);   // Bluetooth (USART6)
 
-              		HAL_Delay(100);
-            	  }
-            	  }
+                      if (timeoutOccurred()) {
+                          len = snprintf(btMsg, sizeof(btMsg), "Dist=TIMEOUT\r\n");
+                      } else {
+                          len = snprintf(btMsg, sizeof(btMsg), "Dist=%u mm\r\n", dist);
+                      }
+
+                      printf("%s", btMsg);                                    // serial terminal (USART2)
+                      HAL_UART_Transmit(&huart6, (uint8_t*)btMsg, len, 100);  // Bluetooth (USART6)
+
+                      HAL_Delay(100);
+                  }
               }
+
               if (i == 3) {
-            	  //printf("Button 3 pressed\r\n");
+                  // printf("Button 3 pressed\r\n");
               }
           }
-
+      }
   }
 
 
   while (1)
   {
+
 
 
 //	  PCA9685_SetPWM(&hi2c2, 8, 0, 375);
@@ -367,13 +398,41 @@ int main(void)
 //	  HAL_Delay(2000);
 
 
+      for (uint8_t i = 0; i < 4; i++) {
+          if (Button_UpdateMulti(i)) {
+              if (i == 0) {
+            	  printf("Button 0 second pressed\r\n");
+            	  HAL_Delay(1000);
+
+            	  while(1){
+            		    Update_Sensors();
+            		    float current_error = Calculate_Line_Error();
+            		    Line_Follow_Step(current_error);
+            	  }
+              }
+            if(i==1){
+            	printf("Button 1 second pressed\r\n");
+                	Get_the_ball();
+                	HAL_Delay(2000);
+                	Drop_the_ball();
+            	}
 
 
-	    Update_Sensors();
 
-	    float current_error = Calculate_Line_Error();
-	    printf("%f\r\n", current_error);
-	    Line_Follow_Step(current_error);
+
+            if(i==2){
+            	printf("Button 2 second pressed\r\n");
+            	Gait_Step_Forward();
+            }
+          }
+
+
+      }
+
+
+
+
+
 
 	//Gait_Step_Forward();
 	  //Gait_Turn_Right();
@@ -1199,6 +1258,54 @@ void LineSensor_RequestAnalog(UART_HandleTypeDef *huart)
     char cmd[] = "$0,1,0#";   // command for digital output
     HAL_UART_Transmit(huart, (uint8_t*)cmd, sizeof(cmd)-1, 100);
 }
+
+void Get_the_ball(void)
+{
+
+	for (int16_t i = 600; i >= 150; i--)
+    {
+
+		 PCA9685_SetPWM(&hi2c2, 13, 0, i);
+		 HAL_Delay(10);
+    }
+	for (int16_t i = 290; i <= 430; i++)
+	    {
+
+			 PCA9685_SetPWM(&hi2c2, 14, 0, i);
+			 HAL_Delay(15);
+	    }
+
+    for (int16_t i = 150; i <= 600; i++)
+	    {
+
+	        PCA9685_SetPWM(&hi2c2, 13, 0, i);
+	        HAL_Delay(10);
+	    }
+}
+
+void Drop_the_ball(void)
+{
+	for (int16_t i = 600; i >= 150; i--)
+    {
+
+		 PCA9685_SetPWM(&hi2c2, 13, 0, i);
+		 HAL_Delay(10);
+    }
+	for (int16_t i = 430; i >= 290; i--)
+	    {
+
+			 PCA9685_SetPWM(&hi2c2, 14, 0, i);
+			 HAL_Delay(15);
+	    }
+
+    for (int16_t i = 150; i <= 600; i++)
+	    {
+
+	        PCA9685_SetPWM(&hi2c2, 13, 0, i);
+	        HAL_Delay(10);
+	    }
+}
+
 
 /* USER CODE END 4 */
 
