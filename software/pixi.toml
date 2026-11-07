@@ -1,0 +1,11 @@
+[workspace]
+name = "autonix-simulation"
+channels = ["conda-forge"]
+platforms = ["win-64"]
+
+[dependencies]
+gz-sim = "10.*"
+
+[target.win-64.activation.env]
+QT_QPA_PLATFORM_PLUGIN_PATH = "%CONDA_PREFIX%\\Library\\lib\\qt6\\plugins\\platforms"
+QML2_IMPORT_PATH = "%CONDA_PREFIX%\\Library\\lib\\qt6\\qml"
