@@ -1,0 +1,2273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="Main_assembly">
+  <link
+    name="main_chassis">
+    <inertial>
+      <origin
+        xyz="0.063309258235191 -0.111416593288886 0.0445617678385627"
+        rpy="0 0 0" />
+      <mass
+        value="0.154386938614866" />
+      <inertia
+        ixx="0.000227528243776399"
+        ixy="2.58191253482806E-11"
+        ixz="-1.51774014572955E-21"
+        iyy="6.44649443540713E-05"
+        iyz="1.28345377702842E-20"
+        izz="0.00028581352344732" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/main_chassis.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/main_chassis.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="fr_hip">
+    <inertial>
+      <origin
+        xyz="0.016798 0.02937 -0.00021044"
+        rpy="0 0 0" />
+      <mass
+        value="0.033649" />
+      <inertia
+        ixx="6.6601E-06"
+        ixy="5.064E-07"
+        ixz="-4.0832E-08"
+        iyy="5.1521E-06"
+        iyz="1.4076E-08"
+        izz="7.3041E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_hip.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_hip.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fr_hip_joint"
+    type="continuous">
+    <origin
+      xyz="0.033309258235191 -0.171201269627153 0.0220051089284459"
+      rpy="1.5707963267949 0 3.12901860446712" />
+    <parent
+      link="main_chassis" />
+    <child
+      link="fr_hip" />
+    <axis
+      xyz="0 -1 0" />
+  </joint>
+  <link
+    name="fr_crank">
+    <inertial>
+      <origin
+        xyz="0.012036 -0.0092082 0.020258"
+        rpy="0 0 0" />
+      <mass
+        value="0.0041362" />
+      <inertia
+        ixx="3.8051E-07"
+        ixy="1.4082E-07"
+        ixz="4.8712E-09"
+        iyy="3.7417E-07"
+        iyz="-3.7268E-09"
+        izz="4.2861E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_crank.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_crank.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fr_crank_joint"
+    type="continuous">
+    <origin
+      xyz="0.03075 0.03425 -0.02"
+      rpy="0 0 0" />
+    <parent
+      link="fr_hip" />
+    <child
+      link="fr_crank" />
+    <axis
+      xyz="0 0 -1" />
+  </joint>
+  <link
+    name="fr_coupler">
+    <inertial>
+      <origin
+        xyz="0.00625337118753764 -0.0125257873521229 0.005799999999997"
+        rpy="0 0 0" />
+      <mass
+        value="0.00219827253948185" />
+      <inertia
+        ixx="1.99475166875996E-07"
+        ixy="8.29554550971069E-08"
+        ixz="-8.68539643180679E-24"
+        iyy="7.47262736624844E-08"
+        iyz="2.99852972050473E-23"
+        izz="2.62711802732121E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_coupler.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_coupler.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fr_coupler_joint"
+    type="continuous">
+    <origin
+      xyz="0.017345056880571 -0.0213230394938025 0.014"
+      rpy="0 0 0" />
+    <parent
+      link="fr_crank" />
+    <child
+      link="fr_coupler" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="fr_rocker">
+    <inertial>
+      <origin
+        xyz="0.0146589729179448 -0.0138671309703995 0.0191269577936855"
+        rpy="0 0 0" />
+      <mass
+        value="0.00429588376505729" />
+      <inertia
+        ixx="5.00792124707398E-07"
+        ixy="3.21365807695751E-07"
+        ixz="1.79964544550363E-08"
+        iyy="5.81317631277176E-07"
+        iyz="5.2095011331513E-09"
+        izz="7.11327813284859E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_rocker.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_rocker.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fr_rocker_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307500000000001 0.0144999999999997 -0.0192"
+      rpy="0 0 0" />
+    <parent
+      link="fr_hip" />
+    <child
+      link="fr_rocker" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="fr_strut">
+    <inertial>
+      <origin
+        xyz="0.0180032639646386 -0.0104394334350863 0.00479999999999847"
+        rpy="0 0 0" />
+      <mass
+        value="0.00365434870248278" />
+      <inertia
+        ixx="3.28188093287129E-07"
+        ixy="3.00072062287269E-07"
+        ixz="1.14564514838594E-22"
+        iyy="4.07645125452892E-07"
+        iyz="-1.00088854118916E-22"
+        izz="6.79702422669885E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_strut.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_strut.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fr_strut_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999976 0.0545000000000013 -0.0048"
+      rpy="0 0 0" />
+    <parent
+      link="fr_hip" />
+    <child
+      link="fr_strut" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="fr_shin">
+    <inertial>
+      <origin
+        xyz="0.00687941326195446 -0.0241068774797665 0.00480000000000025"
+        rpy="0 0 0" />
+      <mass
+        value="0.00834084597676683" />
+      <inertia
+        ixx="2.57554968102462E-06"
+        ixy="-2.62533462302343E-08"
+        ixz="5.9557004103818E-23"
+        iyy="2.90077708668355E-07"
+        iyz="-2.96027261717415E-22"
+        izz="2.64413566744915E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_shin.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fr_shin.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fr_shin_joint"
+    type="continuous">
+    <origin
+      xyz="0.0298517992557819 -0.0266246141980079 0"
+      rpy="0 0 0" />
+    <parent
+      link="fr_strut" />
+    <child
+      link="fr_shin" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="mr_hip">
+    <inertial>
+      <origin
+        xyz="0.0167978050361138 0.0293697621505591 -0.00021043983690662"
+        rpy="0 0 0" />
+      <mass
+        value="0.0336485262064842" />
+      <inertia
+        ixx="6.66011775958395E-06"
+        ixy="5.06397746326757E-07"
+        ixz="-4.08316843992238E-08"
+        iyy="5.15212966911262E-06"
+        iyz="1.40763846641224E-08"
+        izz="7.3041365043302E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_hip.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_hip.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="mr_hip_joint"
+    type="continuous">
+    <origin
+      xyz="0.033309258235191 -0.111201269627153 0.022005108928446"
+      rpy="1.5707963267949 0 3.1007501400718" />
+    <parent
+      link="main_chassis" />
+    <child
+      link="mr_hip" />
+    <axis
+      xyz="0 -1 0" />
+  </joint>
+  <link
+    name="mr_crank">
+    <inertial>
+      <origin
+        xyz="0.0120359036536682 -0.00920819017612026 0.0202581206488283"
+        rpy="0 0 0" />
+      <mass
+        value="0.00413615635475583" />
+      <inertia
+        ixx="3.80506178579424E-07"
+        ixy="1.40820319224771E-07"
+        ixz="4.87122222023796E-09"
+        iyy="3.741712615636E-07"
+        iyz="-3.72677797072504E-09"
+        izz="4.286138941086E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_crank.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_crank.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="mr_crank_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999899 0.0342500000000091 -0.0199999999999999"
+      rpy="0 0 0" />
+    <parent
+      link="mr_hip" />
+    <child
+      link="mr_crank" />
+    <axis
+      xyz="0 0 -1" />
+  </joint>
+  <link
+    name="mr_coupler">
+    <inertial>
+      <origin
+        xyz="0.0062533711875372 -0.0125257873521197 0.00579999999999267"
+        rpy="0 0 0" />
+      <mass
+        value="0.00219827253948185" />
+      <inertia
+        ixx="1.99475166875995E-07"
+        ixy="8.29554550971067E-08"
+        ixz="-2.31610571514848E-23"
+        iyy="7.47262736624842E-08"
+        iyz="2.23338765389317E-23"
+        izz="2.62711802732121E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_coupler.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_coupler.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="mr_coupler_joint"
+    type="continuous">
+    <origin
+      xyz="0.017345056880571 -0.0213230394938025 0.014"
+      rpy="0 0 0" />
+    <parent
+      link="mr_crank" />
+    <child
+      link="mr_coupler" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="mr_rocker">
+    <inertial>
+      <origin
+        xyz="0.014658972917943 -0.0138671309703992 0.0191269577936845"
+        rpy="0 0 0" />
+      <mass
+        value="0.00429588376505729" />
+      <inertia
+        ixx="5.00792124707397E-07"
+        ixy="3.21365807695751E-07"
+        ixz="1.79964544550363E-08"
+        iyy="5.81317631277175E-07"
+        iyz="5.20950113315145E-09"
+        izz="7.11327813284858E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_rocker.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_rocker.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="mr_rocker_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307500000000001 0.0144999999999997 -0.0192"
+      rpy="0 0 0" />
+    <parent
+      link="mr_hip" />
+    <child
+      link="mr_rocker" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="mr_strut">
+    <inertial>
+      <origin
+        xyz="0.0180032639646346 -0.0104394334350861 0.00479999999999747"
+        rpy="0 0 0" />
+      <mass
+        value="0.00365434870248278" />
+      <inertia
+        ixx="3.28188093287129E-07"
+        ixy="3.00072062287269E-07"
+        ixz="3.30872245021211E-23"
+        iyy="4.07645125452891E-07"
+        iyz="9.92616735063633E-24"
+        izz="6.79702422669884E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_strut.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_strut.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="mr_strut_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999976 0.0545000000000013 -0.0048"
+      rpy="0 0 0" />
+    <parent
+      link="mr_hip" />
+    <child
+      link="mr_strut" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="mr_shin">
+    <inertial>
+      <origin
+        xyz="0.00687941326195445 -0.0241068774797665 0.00480000000000028"
+        rpy="0 0 0" />
+      <mass
+        value="0.00834084597676682" />
+      <inertia
+        ixx="2.57554968102462E-06"
+        ixy="-2.62533462302344E-08"
+        ixz="7.27918939046664E-23"
+        iyy="2.90077708668354E-07"
+        iyz="-3.54033302172696E-22"
+        izz="2.64413566744915E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_shin.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/mr_shin.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="mr_shin_joint"
+    type="continuous">
+    <origin
+      xyz="0.0298517992557819 -0.0266246141980079 0"
+      rpy="0 0 0" />
+    <parent
+      link="mr_strut" />
+    <child
+      link="mr_shin" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="br_hip">
+    <inertial>
+      <origin
+        xyz="0.0167978050361138 0.0293697621505591 -0.000210439836906655"
+        rpy="0 0 0" />
+      <mass
+        value="0.0336485262064842" />
+      <inertia
+        ixx="6.66011775958396E-06"
+        ixy="5.0639774632676E-07"
+        ixz="-4.08316843992248E-08"
+        iyy="5.15212966911262E-06"
+        iyz="1.40763846641211E-08"
+        izz="7.30413650433021E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_hip.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_hip.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="br_hip_joint"
+    type="continuous">
+    <origin
+      xyz="0.033309258235191 -0.0512012696271527 0.022005108928446"
+      rpy="1.5707963267949 0 3.13311932372437" />
+    <parent
+      link="main_chassis" />
+    <child
+      link="br_hip" />
+    <axis
+      xyz="0 -1 0" />
+  </joint>
+  <link
+    name="br_crank">
+    <inertial>
+      <origin
+        xyz="0.0120359036536724 -0.00920819017611884 0.0202581206488252"
+        rpy="0 0 0" />
+      <mass
+        value="0.00413615635475582" />
+      <inertia
+        ixx="3.80506178579424E-07"
+        ixy="1.4082031922477E-07"
+        ixz="4.87122222023783E-09"
+        iyy="3.74171261563599E-07"
+        iyz="-3.72677797072499E-09"
+        izz="4.28613894108599E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_crank.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_crank.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="br_crank_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999899 0.0342500000000091 -0.02"
+      rpy="0 0 0" />
+    <parent
+      link="br_hip" />
+    <child
+      link="br_crank" />
+    <axis
+      xyz="0 0 -1" />
+  </joint>
+  <link
+    name="br_coupler">
+    <inertial>
+      <origin
+        xyz="0.00625337118753739 -0.0125257873521206 0.00579999999999679"
+        rpy="0 0 0" />
+      <mass
+        value="0.00219827253948185" />
+      <inertia
+        ixx="1.99475166875995E-07"
+        ixy="8.29554550971067E-08"
+        ixz="-1.23043116117263E-23"
+        iyy="7.47262736624842E-08"
+        iyz="2.34712498811922E-23"
+        izz="2.62711802732121E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_coupler.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_coupler.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="br_coupler_joint"
+    type="continuous">
+    <origin
+      xyz="0.017345056880571 -0.0213230394938025 0.014"
+      rpy="0 0 0" />
+    <parent
+      link="br_crank" />
+    <child
+      link="br_coupler" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="br_rocker">
+    <inertial>
+      <origin
+        xyz="0.0146589729179445 -0.0138671309703993 0.0191269577936854"
+        rpy="0 0 0" />
+      <mass
+        value="0.00429588376505729" />
+      <inertia
+        ixx="5.00792124707398E-07"
+        ixy="3.21365807695751E-07"
+        ixz="1.79964544550362E-08"
+        iyy="5.81317631277176E-07"
+        iyz="5.20950113315154E-09"
+        izz="7.11327813284858E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_rocker.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_rocker.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="br_rocker_link"
+    type="continuous">
+    <origin
+      xyz="0.0307500000000001 0.0144999999999997 -0.0192"
+      rpy="0 0 0" />
+    <parent
+      link="br_hip" />
+    <child
+      link="br_rocker" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="br_strut">
+    <inertial>
+      <origin
+        xyz="0.018003263964637 -0.0104394334350861 0.00479999999999781"
+        rpy="0 0 0" />
+      <mass
+        value="0.00365434870248278" />
+      <inertia
+        ixx="3.28188093287129E-07"
+        ixy="3.00072062287268E-07"
+        ixz="-2.54358038360056E-23"
+        iyy="4.07645125452891E-07"
+        iyz="1.81979734761666E-23"
+        izz="6.79702422669884E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_strut.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_strut.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="br_strut_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999976 0.0545000000000013 -0.00479999999999999"
+      rpy="0 0 0" />
+    <parent
+      link="br_hip" />
+    <child
+      link="br_strut" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="br_shin">
+    <inertial>
+      <origin
+        xyz="0.00687941326195447 -0.0241068774797665 0.00480000000000026"
+        rpy="0 0 0" />
+      <mass
+        value="0.00834084597676683" />
+      <inertia
+        ixx="2.57554968102462E-06"
+        ixy="-2.62533462302344E-08"
+        ixz="-1.81979734761666E-23"
+        iyy="2.90077708668355E-07"
+        iyz="-3.48708326979386E-22"
+        izz="2.64413566744915E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_shin.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/br_shin.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="br_shin_joint"
+    type="continuous">
+    <origin
+      xyz="0.0298517992557819 -0.0266246141980079 0"
+      rpy="0 0 0" />
+    <parent
+      link="br_strut" />
+    <child
+      link="br_shin" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="fl_hip">
+    <inertial>
+      <origin
+        xyz="0.0167978050361138 0.0293697621505591 -0.000210439836906717"
+        rpy="0 0 0" />
+      <mass
+        value="0.0336485262064842" />
+      <inertia
+        ixx="6.66011775958395E-06"
+        ixy="5.06397746326758E-07"
+        ixz="-4.08316843992232E-08"
+        iyy="5.15212966911261E-06"
+        iyz="1.40763846641215E-08"
+        izz="7.3041365043302E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_hip.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_hip.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fl_hip_joint"
+    type="continuous">
+    <origin
+      xyz="0.0933092582351911 -0.171201269627152 0.022005108928446"
+      rpy="1.5707963267949 0 -0.0388692091560696" />
+    <parent
+      link="main_chassis" />
+    <child
+      link="fl_hip" />
+    <axis
+      xyz="0 -1 0" />
+  </joint>
+  <link
+    name="fl_crank">
+    <inertial>
+      <origin
+        xyz="0.0116683088052649 -0.00966976280483942 0.0202581206488262"
+        rpy="0 0 0" />
+      <mass
+        value="0.00413615635475582" />
+      <inertia
+        ixx="3.9145242230292E-07"
+        ixy="1.40147060294851E-07"
+        ixz="4.72244766664003E-09"
+        iyy="3.63225017840102E-07"
+        iyz="-3.91358761213639E-09"
+        izz="4.28613894108599E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_crank.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_crank.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fl_crank_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999899 0.0342500000000091 -0.02"
+      rpy="0 0 0" />
+    <parent
+      link="fl_hip" />
+    <child
+      link="fl_crank" />
+    <axis
+      xyz="0 0 -1" />
+  </joint>
+  <link
+    name="fl_coupler">
+    <inertial>
+      <origin
+        xyz="0.00563966240662558 -0.013067613793334 0.00579999999999986"
+        rpy="0 0 0" />
+      <mass
+        value="0.00219827253948185" />
+      <inertia
+        ixx="1.96379026760019E-07"
+        ixy="8.51954312123151E-08"
+        ixz="1.52201232709757E-22"
+        iyy="7.78224137784604E-08"
+        iyz="-2.791734567064E-22"
+        izz="2.62711802732121E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_coupler.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_coupler.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fl_coupler_joint"
+    type="continuous">
+    <origin
+      xyz="0.017345056880571 -0.0213230394938025 0.014"
+      rpy="0 0 0" />
+    <parent
+      link="fl_crank" />
+    <child
+      link="fl_coupler" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="fl_rocker">
+    <inertial>
+      <origin
+        xyz="0.0144589723453122 -0.0140755435801517 0.0191269577936869"
+        rpy="0 0 0" />
+      <mass
+        value="0.00429588376505729" />
+      <inertia
+        ixx="5.1000795397394E-07"
+        ixy="3.22386662514163E-07"
+        ixz="1.80691811399365E-08"
+        iyy="5.72101802010631E-07"
+        iyz="4.95136021115954E-09"
+        izz="7.11327813284856E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_rocker.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_rocker.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fl_rocker_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307500000000001 0.0144999999999997 -0.0192"
+      rpy="0 0 0" />
+    <parent
+      link="fl_hip" />
+    <child
+      link="fl_rocker" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="fl_strut">
+    <inertial>
+      <origin
+        xyz="0.017851985944153 -0.0106960685148947 0.00479999999999986"
+        rpy="0 0 0" />
+      <mass
+        value="0.00365434870248278" />
+      <inertia
+        ixx="3.36794154699574E-07"
+        ixy="3.01086350356121E-07"
+        ixz="1.13323743919765E-22"
+        iyy="3.99039064040445E-07"
+        iyz="-1.65436121728044E-23"
+        izz="6.79702422669884E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_strut.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_strut.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fl_strut_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999976 0.0545000000000013 -0.00480000000000003"
+      rpy="0 0 0" />
+    <parent
+      link="fl_hip" />
+    <child
+      link="fl_strut" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="fl_shin">
+    <inertial>
+      <origin
+        xyz="0.00649524128415147 -0.0245314581423513 0.00480000000000042"
+        rpy="0 0 0" />
+      <mass
+        value="0.00834084597676681" />
+      <inertia
+        ixx="2.57554968102461E-06"
+        ixy="-2.62533462302341E-08"
+        ixz="5.9557004103818E-23"
+        iyy="2.90077708668353E-07"
+        iyz="-2.45465846470684E-22"
+        izz="2.64413566744915E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_shin.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/fl_shin.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="fl_shin_joint"
+    type="continuous">
+    <origin
+      xyz="0.029851799255782 -0.0266246141980079 0"
+      rpy="0 0 0" />
+    <parent
+      link="fl_strut" />
+    <child
+      link="fl_shin" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="ml_hip">
+    <inertial>
+      <origin
+        xyz="0.0167978050361138 0.0293697621505591 -0.000210439836906662"
+        rpy="0 0 0" />
+      <mass
+        value="0.0336485262064842" />
+      <inertia
+        ixx="6.66011775958397E-06"
+        ixy="5.06397746326761E-07"
+        ixz="-4.08316843992265E-08"
+        iyy="5.15212966911263E-06"
+        iyz="1.40763846641209E-08"
+        izz="7.30413650433022E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_hip.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_hip.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="ml_hip_joint"
+    type="continuous">
+    <origin
+      xyz="0.093309258235191 -0.111201269627153 0.022005108928446"
+      rpy="1.5707963267949 0 0.0653812114282786" />
+    <parent
+      link="main_chassis" />
+    <child
+      link="ml_hip" />
+    <axis
+      xyz="0 -1 0" />
+  </joint>
+  <link
+    name="ml_crank">
+    <inertial>
+      <origin
+        xyz="0.0120359036535994 -0.00920819017607746 0.0202581206488264"
+        rpy="0 0 0" />
+      <mass
+        value="0.00413615635475583" />
+      <inertia
+        ixx="3.80506178579424E-07"
+        ixy="1.40820319224771E-07"
+        ixz="4.87122222023771E-09"
+        iyy="3.741712615636E-07"
+        iyz="-3.72677797072496E-09"
+        izz="4.286138941086E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_crank.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_crank.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="ml_crank_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999899 0.0342500000000091 -0.02"
+      rpy="0 0 0" />
+    <parent
+      link="ml_hip" />
+    <child
+      link="ml_crank" />
+    <axis
+      xyz="0 0 -1" />
+  </joint>
+  <link
+    name="ml_coupler">
+    <inertial>
+      <origin
+        xyz="0.00625337118761904 -0.0125257873521677 0.00579999999999996"
+        rpy="0 0 0" />
+      <mass
+        value="0.00219827253948185" />
+      <inertia
+        ixx="1.99475166875995E-07"
+        ixy="8.29554550971066E-08"
+        ixz="-1.57164316385075E-23"
+        iyy="7.47262736624842E-08"
+        iyz="2.31610571514848E-23"
+        izz="2.62711802732121E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_coupler.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_coupler.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="ml_coupler_joint"
+    type="continuous">
+    <origin
+      xyz="0.0173450568805711 -0.0213230394938025 0.014"
+      rpy="0 0 0" />
+    <parent
+      link="ml_crank" />
+    <child
+      link="ml_coupler" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="ml_rocker">
+    <inertial>
+      <origin
+        xyz="0.014658972917947 -0.0138671309704007 0.0191269577936869"
+        rpy="0 0 0" />
+      <mass
+        value="0.00429588376505729" />
+      <inertia
+        ixx="5.00792124707397E-07"
+        ixy="3.21365807695751E-07"
+        ixz="1.79964544550361E-08"
+        iyy="5.81317631277175E-07"
+        iyz="5.20950113315151E-09"
+        izz="7.11327813284857E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_rocker.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_rocker.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="ml_rocker_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307500000000001 0.0144999999999997 -0.0192"
+      rpy="0 0 0" />
+    <parent
+      link="ml_hip" />
+    <child
+      link="ml_rocker" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="ml_strut">
+    <inertial>
+      <origin
+        xyz="0.0180032639646387 -0.0104394334350871 0.00480000000000001"
+        rpy="0 0 0" />
+      <mass
+        value="0.00365434870248278" />
+      <inertia
+        ixx="3.28188093287129E-07"
+        ixy="3.00072062287269E-07"
+        ixz="-4.96308367531817E-24"
+        iyy="4.07645125452891E-07"
+        iyz="1.32348898008484E-23"
+        izz="6.79702422669885E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_strut.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_strut.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="ml_strut_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999976 0.0545000000000013 -0.0048"
+      rpy="0 0 0" />
+    <parent
+      link="ml_hip" />
+    <child
+      link="ml_strut" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="ml_shin">
+    <inertial>
+      <origin
+        xyz="0.00687941326195451 -0.0241068774797665 0.00480000000000028"
+        rpy="0 0 0" />
+      <mass
+        value="0.00834084597676683" />
+      <inertia
+        ixx="2.57554968102462E-06"
+        ixy="-2.62533462302347E-08"
+        ixz="1.58818677610181E-22"
+        iyy="2.90077708668355E-07"
+        iyz="-3.69749733811203E-22"
+        izz="2.64413566744916E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_shin.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/ml_shin.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="ml_shin_joint"
+    type="continuous">
+    <origin
+      xyz="0.0298517992557819 -0.0266246141980079 0"
+      rpy="0 0 0" />
+    <parent
+      link="ml_strut" />
+    <child
+      link="ml_shin" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="bl_hip">
+    <inertial>
+      <origin
+        xyz="0.0167978050361138 0.0293697621505591 -0.000210439836906655"
+        rpy="0 0 0" />
+      <mass
+        value="0.0336485262064842" />
+      <inertia
+        ixx="6.66011775958397E-06"
+        ixy="5.0639774632676E-07"
+        ixz="-4.08316843992252E-08"
+        iyy="5.15212966911263E-06"
+        iyz="1.40763846641215E-08"
+        izz="7.30413650433021E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_hip.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_hip.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="bl_hip_joint"
+    type="continuous">
+    <origin
+      xyz="0.0933092582351909 -0.0512012696271526 0.022005108928446"
+      rpy="1.5707963267949 0 0.0240178658254219" />
+    <parent
+      link="main_chassis" />
+    <child
+      link="bl_hip" />
+    <axis
+      xyz="0 -1 0" />
+  </joint>
+  <link
+    name="bl_crank">
+    <inertial>
+      <origin
+        xyz="0.0120359036535987 -0.00920819017607383 0.0202581206488264"
+        rpy="0 0 0" />
+      <mass
+        value="0.00413615635475582" />
+      <inertia
+        ixx="3.80506178579423E-07"
+        ixy="1.4082031922477E-07"
+        ixz="4.87122222023778E-09"
+        iyy="3.74171261563598E-07"
+        iyz="-3.72677797072499E-09"
+        izz="4.286138941086E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_crank.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_crank.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="bl_crank_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999899 0.0342500000000091 -0.02"
+      rpy="0 0 0" />
+    <parent
+      link="bl_hip" />
+    <child
+      link="bl_crank" />
+    <axis
+      xyz="0 0 -1" />
+  </joint>
+  <link
+    name="bl_coupler">
+    <inertial>
+      <origin
+        xyz="0.0101352334778532 -0.0125257873521716 -0.0518242416921639"
+        rpy="0 0 0" />
+      <mass
+        value="0.00219827253948185" />
+      <inertia
+        ixx="1.99583298413692E-07"
+        ixy="8.28844998771752E-08"
+        ixz="-2.61269635518714E-09"
+        iyy="7.47262736624843E-08"
+        iyz="3.43033678793155E-09"
+        izz="2.62603671194425E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_coupler.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_coupler.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="bl_coupler_joint"
+    type="continuous">
+    <origin
+      xyz="0.0156148764814774 -0.0213230394938025 0.0719990219130656"
+      rpy="0 0.0413633456028567 0" />
+    <parent
+      link="bl_crank" />
+    <child
+      link="bl_coupler" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="bl_rocker">
+    <inertial>
+      <origin
+        xyz="0.0146589729179469 -0.0138671309704005 0.019126957793687"
+        rpy="0 0 0" />
+      <mass
+        value="0.00429588376505729" />
+      <inertia
+        ixx="5.00792124707397E-07"
+        ixy="3.21365807695751E-07"
+        ixz="1.79964544550358E-08"
+        iyy="5.81317631277175E-07"
+        iyz="5.20950113315185E-09"
+        izz="7.11327813284857E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_rocker.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_rocker.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="bl_rocker_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307500000000001 0.0144999999999997 -0.0192"
+      rpy="0 0 0" />
+    <parent
+      link="bl_hip" />
+    <child
+      link="bl_rocker" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="bl_strut">
+    <inertial>
+      <origin
+        xyz="0.0180032639646386 -0.010439433435087 0.00480000000000001"
+        rpy="0 0 0" />
+      <mass
+        value="0.00365434870248278" />
+      <inertia
+        ixx="3.28188093287129E-07"
+        ixy="3.00072062287269E-07"
+        ixz="-1.07533479631894E-23"
+        iyy="4.07645125452891E-07"
+        iyz="1.24077091882954E-23"
+        izz="6.79702422669884E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_strut.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_strut.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="bl_strut_joint"
+    type="continuous">
+    <origin
+      xyz="0.0307499999999976 0.0545000000000013 -0.00479999999999999"
+      rpy="0 0 0" />
+    <parent
+      link="bl_hip" />
+    <child
+      link="bl_strut" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="bl_shin">
+    <inertial>
+      <origin
+        xyz="0.00687941326195446 -0.0241068774797665 0.00480000000000027"
+        rpy="0 0 0" />
+      <mass
+        value="0.00834084597676683" />
+      <inertia
+        ixx="2.57554968102462E-06"
+        ixy="-2.62533462302344E-08"
+        ixz="-2.64697796016969E-23"
+        iyy="2.90077708668355E-07"
+        iyz="-6.51404732385509E-24"
+        izz="2.64413566744916E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_shin.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/bl_shin.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="bl_shin_joint"
+    type="continuous">
+    <origin
+      xyz="0.0298517992557819 -0.0266246141980079 0"
+      rpy="0 0 0" />
+    <parent
+      link="bl_strut" />
+    <child
+      link="bl_shin" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="Pedestal">
+    <inertial>
+      <origin
+        xyz="0.0342015093763414 0.00396200183457963 0.0346152941955037"
+        rpy="0 0 0" />
+      <mass
+        value="0.0143560549555489" />
+      <inertia
+        ixx="2.44977830453411E-06"
+        ixy="-2.64861762848342E-08"
+        ixz="-3.53913484050207E-08"
+        iyy="4.1714190396399E-06"
+        iyz="9.41881906047652E-08"
+        izz="2.21445479045988E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/Pedestal.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/Pedestal.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Pedestal_joint"
+    type="fixed">
+    <origin
+      xyz="0.028309 -0.1312 0.076005"
+      rpy="1.5708 0 0" />
+    <parent
+      link="main_chassis" />
+    <child
+      link="Pedestal" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+  <link
+    name="arm_crank">
+    <inertial>
+      <origin
+        xyz="0.0232670000525754 0.0164471407428511 1.89315230159082E-11"
+        rpy="0 0 0" />
+      <mass
+        value="0.00285047128235662" />
+      <inertia
+        ixx="3.26126642580698E-07"
+        ixy="1.25175237883969E-08"
+        ixz="-1.49351737651892E-18"
+        iyy="8.85427060909559E-07"
+        iyz="3.37425492434295E-17"
+        izz="1.16823890013154E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/arm_crank.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/arm_crank.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="arm_crank_joint"
+    type="continuous">
+    <origin
+      xyz="0.012 0.00800000000000019 0.0440000000000006"
+      rpy="-1.56122647268689 0 0" />
+    <parent
+      link="Pedestal" />
+    <child
+      link="arm_crank" />
+    <axis
+      xyz="-1 0 0" />
+  </joint>
+  <link
+    name="Forearm">
+    <inertial>
+      <origin
+        xyz="0.0227541773596569 0.0218308944446534 -0.0150711150764697"
+        rpy="0 0 0" />
+      <mass
+        value="0.0161428921298754" />
+      <inertia
+        ixx="2.7037461223459E-06"
+        ixy="-3.86412668468816E-08"
+        ixz="-7.15273498769335E-09"
+        iyy="2.25129824902673E-06"
+        iyz="-1.5653674622492E-07"
+        izz="4.42694891438508E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/Forearm.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/Forearm.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Forearm_link"
+    type="continuous">
+    <origin
+      xyz="-0.000699999999999978 0.0209999999999972 0"
+      rpy="3.13681906543977 0 0" />
+    <parent
+      link="arm_crank" />
+    <child
+      link="Forearm" />
+    <axis
+      xyz="1 0 0" />
+  </joint>
+  <link
+    name="gripper_left_jaw">
+    <inertial>
+      <origin
+        xyz="0.0117375001624914 0.0152500000070257 0.0126423056253517"
+        rpy="0 0 0" />
+      <mass
+        value="0.00284368375322805" />
+      <inertia
+        ixx="8.28861649250735E-07"
+        ixy="-9.21953415280265E-18"
+        ixz="-1.53828752142275E-07"
+        iyy="4.4868094427223E-07"
+        iyz="1.27841615666101E-17"
+        izz="6.62004081730446E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/gripper_left_jaw.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/gripper_left_jaw.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="gripper_left_joint"
+    type="continuous">
+    <origin
+      xyz="0.0306999999999993 0.0360000000000001 -0.02"
+      rpy="3.14159265358979 0 0" />
+    <parent
+      link="Forearm" />
+    <child
+      link="gripper_left_jaw" />
+    <axis
+      xyz="0 1 0" />
+  </joint>
+  <link
+    name="gripper_right_jaw">
+    <inertial>
+      <origin
+        xyz="-0.0114940917003493 -0.015324291982912 -0.0127787499034072"
+        rpy="0 0 0" />
+      <mass
+        value="0.00285452755015366" />
+      <inertia
+        ixx="8.4050157757754E-07"
+        ixy="2.43753468391311E-09"
+        ixz="-1.52568490699044E-07"
+        iyy="4.51892221820112E-07"
+        iyz="2.70997023106138E-09"
+        izz="6.63415308129578E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/gripper_right_jaw.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/gripper_right_jaw.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="gripper_right_joint"
+    type="continuous">
+    <origin
+      xyz="0.0168249999999993 0.036 -0.0200000000000001"
+      rpy="0 0 0" />
+    <parent
+      link="Forearm" />
+    <child
+      link="gripper_right_jaw" />
+    <axis
+      xyz="0 -1 0" />
+  </joint>
+  <link
+    name="arm_rocker">
+    <inertial>
+      <origin
+        xyz="0.00720000000000006 0.0143128098930316 -0.00668719010685111"
+        rpy="0 0 0" />
+      <mass
+        value="0.00351168043651749" />
+      <inertia
+        ixx="4.83567872799125E-07"
+        ixy="-5.21228080442295E-24"
+        ixz="6.42646043044839E-23"
+        iyy="2.60512898727656E-07"
+        iyz="1.54275698326547E-07"
+        izz="2.60512898727656E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/arm_rocker.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Main_assembly/meshes/arm_rocker.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="arm_rocker_joint"
+    type="continuous">
+    <origin
+      xyz="0.0278 -0.013 0.044"
+      rpy="1.57081911363583 0 0" />
+    <parent
+      link="Pedestal" />
+    <child
+      link="arm_rocker" />
+    <axis
+      xyz="1 0 0" />
+  </joint>
+</robot>
