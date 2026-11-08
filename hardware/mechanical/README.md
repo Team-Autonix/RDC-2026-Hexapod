@@ -12,7 +12,7 @@
 
 ---
 
-<img src="preview/full_chassis.png" alt="Full Chassis 3D Assembly Preview" width="420" align="right" style="margin-left: 25px; margin-bottom: 15px; border-radius: 8px;" />
+<img src="Preview/full_chassis.png" alt="Full Chassis 3D Assembly Preview" width="420" align="right" style="margin-left: 25px; margin-bottom: 15px; border-radius: 8px;" />
 
 ## 📐 Overview
 
