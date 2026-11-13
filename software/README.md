@@ -1,4 +1,4 @@
-# 🦾 Robotic Arm ROS 2 Jazzy Simulation & Dual-Target Setup Guide
+# 🕷️ Hexapod Robot ROS 2 Jazzy Simulation & Dual-Target Setup Guide
 
 Welcome to the official repository for our robotic arm control and simulation project! This repository is built using a **dual-target architecture**: our core hardware-agnostic control logic (`task1.c`) is written in pure C and shared directly between our **ROS 2 / Gazebo simulation environment** and our **STM32 embedded firmware project**.
 
