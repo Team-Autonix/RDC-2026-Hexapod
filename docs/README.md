@@ -2,11 +2,9 @@
 
 # Project Documentation & Hardware Datasheets
 
-[![Competition](https://img.shields.io/badge/Task-Competition%20Guidelines-D32F2F?style=for-the-badge)](./assets/task_sheet.pdf)
-[![MCU](https://img.shields.io/badge/MCU-STM32F411CE-00599C?style=for-the-badge&logo=stmicroelectronics)](./assets/datasheets/stm32f411ce.pdf)
-[![Hardware](https://img.shields.io/badge/Docs-Component%20Datasheets-2E7D32?style=for-the-badge)](#hardware-datasheets)
-
 *Centralized reference hub for Team Autonix's competition task specifications and hardware module documentation.*
+
+[Task Description](#competition-task-description) • [Hardware Datasheets](#hardware-datasheets) • [Directory Structure](#directory-structure)
 
 </div>
 
@@ -17,29 +15,26 @@
 > [!IMPORTANT]
 > Review all arena dimensions, mission objectives, and scoring rules before modifying firmware parameters or mechanical limits.
 
-- **Official Competition Task Sheet** — Complete problem statement, arena layout, rules, and evaluation criteria.  
-  [![Task Sheet](https://img.shields.io/badge/Open_PDF-task__sheet.pdf-D32F2F?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/task_sheet.pdf)
+- **Official Competition Task Sheet:** [task_sheet.pdf](./assets/task_sheet.pdf) — Complete problem statement, arena layout, rules, and evaluation criteria.
 
 ---
 
 ## Hardware Datasheets
 
-Click any badge below to open the corresponding local datasheet:
-
 - **STM32F411CE (Black Pill)** — Main ARM Cortex-M4F Microcontroller  
-  [![Datasheet](https://img.shields.io/badge/Open_PDF-stm32f411ce.pdf-00599C?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/stm32f411ce.pdf)
+  Datasheet: [stm32f411ce.pdf](./assets/datasheets/stm32f411ce.pdf)
 
 - **PCA9685** — 16-Channel 12-Bit I2C PWM Servo Driver  
-  [![Datasheet](https://img.shields.io/badge/Open_PDF-PCA--9685.pdf-FF6F00?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/PCA-9685.pdf)
+  Datasheet: [PCA-9685.pdf](./assets/datasheets/PCA-9685.pdf)
 
 - **PCF8575** — 16-Bit I2C I/O Port Expander  
-  [![Datasheet](https://img.shields.io/badge/Open_PDF-pcf8575.pdf-6A1B9A?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/pcf8575.pdf)
+  Datasheet: [pcf8575.pdf](./assets/datasheets/pcf8575.pdf)
 
 - **VL53L0X** — Time-of-Flight (ToF) Laser Distance Sensor (`I2C`)  
-  [![Datasheet](https://img.shields.io/badge/Open_PDF-vl53l0x.pdf-2E7D32?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/vl53l0x.pdf)
+  Datasheet: [vl53l0x.pdf](./assets/datasheets/vl53l0x.pdf)
 
 - **HC-05** — Bluetooth Serial Transceiver Module (`UART`)  
-  [![Datasheet](https://img.shields.io/badge/Open_PDF-HC05.pdf-1565C0?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/HC05.pdf)
+  Datasheet: [HC05.pdf](./assets/datasheets/HC05.pdf)
 
 ---
 
