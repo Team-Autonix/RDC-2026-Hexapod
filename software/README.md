@@ -6,10 +6,10 @@ Welcome to the repository! This project implements a dual-target architecture wh
 
 ## 📋 Repository Structure & Architecture
 
-Our repository tracks only the raw package sources (`src/`), ensuring clean separation between ROS simulation dependencies and hardware-agnostic control tasks:
+Our repository already contains the `ros2_ws` workspace structure tracking only the raw package sources (`src/`), ensuring clean separation between ROS simulation dependencies and hardware-agnostic control tasks:
 
-* **`src/sample/`**: Contains our ROS 2 package (`launch/`, `meshes/`, `assem1/`, `simulation_main.c`, and `tasks.c`).
-* **`task1.c`**: Pure hardware-agnostic control logic shared directly with our STM32CubeIDE project.
+- **`ros2_ws/src/sample/`**: Contains our ROS 2 package (`launch/`, `meshes/`, `assem1/`, `simulation_main.c`, and `tasks.c`).
+- **`task1.c`**: Pure hardware-agnostic control logic shared directly with our STM32CubeIDE project.
 
 ---
 
@@ -19,7 +19,6 @@ Our repository tracks only the raw package sources (`src/`), ensuring clean sepa
 If you are working on a fresh Windows machine, open **PowerShell** as **Administrator** and run:
 ```bash
 wsl --install -d Ubuntu-24.04
-
 ```
 Restart your computer if prompted, then launch your Ubuntu terminal to configure your username and password.
 
@@ -49,39 +48,31 @@ source /opt/ros/jazzy/setup.bash
 gz sim
 ```
 
-### 4. Clone the Repository & Workspace Setup
-Create your local ROS 2 workspace and clone the repository directly into your `src/` folder:
+### 4. Navigate to the Workspace & Build the Package
+Since the `ros2_ws` folder is already included inside your cloned repository directory, navigate into it and compile the package using `colcon`:
 ```bash
-mkdir -p ~/ros2_ws/src
-cd ~/ros2_ws/src
-git clone <YOUR_GITHUB_REPOSITORY_URL> .
-```
-
-### 5. Build the Package
-Compile the package using `colcon` with symlink installation enabled so script or model changes apply live:
-```bash
-cd ~/ros2_ws
+cd <PATH_TO_YOUR_LOCAL_REPO>/ros2_ws
 source /opt/ros/jazzy/setup.bash
 colcon build --packages-select sample --symlink-install
 ```
 
-### 6. Running the Simulation
+### 5. Running the Simulation
 To run and control the simulation, open **two separate terminal windows** in your WSL2/Ubuntu environment:
 
-* **Terminal 1: Launch Gazebo & Robot Description**
+- **Terminal 1: Launch Gazebo & Robot Description**
   ```bash
-  cd ~/ros2_ws
+  cd <PATH_TO_YOUR_LOCAL_REPO>/ros2_ws
   source /opt/ros/jazzy/setup.bash
   source install/setup.bash
   ros2 launch sample sim.launch.py
   ```
 
-* **Terminal 2: Run the Controller Node**
+- **Terminal 2: Run the Controller Node**
   ```bash
-  cd ~/ros2_ws
+  cd <PATH_TO_YOUR_LOCAL_REPO>/ros2_ws
   source /opt/ros/jazzy/setup.bash
   source install/setup.bash
   ros2 run sample move_arm_c
   ```
 
-> **Note:** Whenever you modify control algorithms or joint logic inside `task1.c`, remember to re-run `colcon build --packages-select sample --symlink-install` before testing in Gazebo!
+> **Note:** Whenever you modify control algorithms or joint logic inside `task1.c`, remember to re-run `colcon build --packages-select sample --symlink-install` inside `ros2_ws` before testing in Gazebo!
