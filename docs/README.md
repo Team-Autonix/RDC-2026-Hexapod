@@ -17,25 +17,29 @@
 > [!IMPORTANT]
 > Review all arena dimensions, mission objectives, and scoring rules before modifying firmware parameters or mechanical limits.
 
-- **[Official Task Sheet (`task_sheet.pdf`)](./assets/task_sheet.pdf)** — Complete competition problem statement, rules, and evaluation criteria.
+- **Official Competition Task Sheet** — Complete problem statement, arena layout, rules, and evaluation criteria.  
+  [![Task Sheet](https://img.shields.io/badge/Open_PDF-task__sheet.pdf-D32F2F?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/task_sheet.pdf)
 
 ---
 
 ## Hardware Datasheets
 
-Click any module badge below to open its local PDF datasheet:
+Click any badge below to open the corresponding local datasheet:
 
-<div align="center">
+- **STM32F411CE (Black Pill)** — Main ARM Cortex-M4F Microcontroller  
+  [![Datasheet](https://img.shields.io/badge/Open_PDF-stm32f411ce.pdf-00599C?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/stm32f411ce.pdf)
 
-| Module | Interface & Role | Datasheet |
-| :--- | :--- | :---: |
-| **STM32F411CE** *(Black Pill)* | Main ARM Cortex-M4 Microcontroller | [![PDF](https://img.shields.io/badge/Open_PDF-stm32f411ce-00599C?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/stm32f411ce.pdf) |
-| **PCA9685** | 16-Channel 12-Bit I2C PWM Servo Driver | [![PDF](https://img.shields.io/badge/Open_PDF-PCA--9685-FF6F00?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/PCA-9685.pdf) |
-| **PCF8575** | 16-Bit I2C I/O Port Expander | [![PDF](https://img.shields.io/badge/Open_PDF-pcf8575-6A1B9A?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/pcf8575.pdf) |
-| **VL53L0X** | Time-of-Flight (ToF) Laser Distance Sensor (`I2C`) | [![PDF](https://img.shields.io/badge/Open_PDF-vl53l0x-2E7D32?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/vl53l0x.pdf) |
-| **HC-05** | Bluetooth Serial Transceiver Module (`UART`) | [![PDF](https://img.shields.io/badge/Open_PDF-HC05-1565C0?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/HC05.pdf) |
+- **PCA9685** — 16-Channel 12-Bit I2C PWM Servo Driver  
+  [![Datasheet](https://img.shields.io/badge/Open_PDF-PCA--9685.pdf-FF6F00?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/PCA-9685.pdf)
 
-</div>
+- **PCF8575** — 16-Bit I2C I/O Port Expander  
+  [![Datasheet](https://img.shields.io/badge/Open_PDF-pcf8575.pdf-6A1B9A?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/pcf8575.pdf)
+
+- **VL53L0X** — Time-of-Flight (ToF) Laser Distance Sensor (`I2C`)  
+  [![Datasheet](https://img.shields.io/badge/Open_PDF-vl53l0x.pdf-2E7D32?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/vl53l0x.pdf)
+
+- **HC-05** — Bluetooth Serial Transceiver Module (`UART`)  
+  [![Datasheet](https://img.shields.io/badge/Open_PDF-HC05.pdf-1565C0?style=flat-square&logo=adobeacrobatreader&logoColor=white)](./assets/datasheets/HC05.pdf)
 
 ---
 
