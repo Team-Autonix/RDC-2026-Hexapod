@@ -31,6 +31,7 @@
 #include <stdio.h>
 #include "VL53L0X.h"
 #include "tcs3472.h"
+#include "ICM_20948_C.h"
 
 /* USER CODE END Includes */
 

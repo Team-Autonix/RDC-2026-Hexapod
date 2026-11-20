@@ -59,11 +59,10 @@ void Gait_Step_Forward(void);
 void Gait_Step_Backward(void);
 void Gait_Turn_Left(void);
 void Gait_Turn_Right(void);
+void Gait_Step_Forward_With_Line(float line_error, float Kp);
 void LineSensor_RequestAnalog(UART_HandleTypeDef *huart);
 void ParseAnalog(char *msg, uint16_t values[8]);
 float Calculate_Line_Error(void);
-void Get_the_ball(void);
-void Drop_the_ball(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
