@@ -248,6 +248,36 @@ int main(void)
 //  PCA9685_SetPWM(&hi2c2, 10, 0, 250);
 //  PCA9685_SetPWM(&hi2c2, 12, 0, 275);
   
+/* USER CODE BEGIN 2 */
+
+  // 1. Scan I2C3 bus to confirm the chip is wired and powered (expect 0x68 or 0x69)
+  printf("\r\n--- Testing ICM-20948 on I2C3 ---\r\n");
+  I2C_Scan(&hi2c3);
+
+  // 2. Initialize the ICM-20948 library
+  ICM_20948_Device_t myICM;
+  ICM_20948_Status_e status = ICM_20948_init_i2c(&myICM, &hi2c3, ICM_20948_I2C_ADDR_AD0);
+  // Note: If I2C_Scan shows 0x69 instead of 0x68, change ICM_20948_I2C_ADDR_AD0 to ICM_20948_I2C_ADDR_AD1
+
+  printf("ICM Init Status: %d (0 = OK)\r\n", status);
+
+  // 3. Read and print live Gyro Z-axis values in a loop
+  ICM_20948_AGMT_t agmt;
+  while (1)
+  {
+      if (ICM_20948_get_agmt(&myICM, &agmt) == ICM_20948_Stat_Ok)
+      {
+          // Print raw signed Z-axis rate
+          printf("Gyro Z Raw: %6d\r\n", agmt.gyr.axes.z);
+      }
+      else
+      {
+          printf("Gyro Read Error!\r\n");
+      }
+      HAL_Delay(200);
+  }
+
+  /* USER CODE END 2 */
   if (HAL_UART_Receive_IT(&huart2, &rx_char, 1) != HAL_OK)
   {
       printf("UART RX start failed\r\n");
