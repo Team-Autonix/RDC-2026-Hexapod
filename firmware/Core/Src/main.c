@@ -73,6 +73,7 @@ TCS3472 tcs;
 statInfo_t_VL53L0X tofStats;
 char msg[64];
 char btMsg[64];
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -233,6 +234,10 @@ int main(void)
   PCA9685_Init(&hi2c2);
   PCA9685_SetPWMFreq(&hi2c2, 50);
   Gait_Init();
+  I2C_Scan(&hi2c1);
+  I2C_Scan(&hi2c2);
+  I2C_Scan(&hi2c3);
+
 
 //  PCA9685_SetPWM(&hi2c2, 7, 0, 445);
 //
@@ -249,13 +254,11 @@ int main(void)
   }
   LineSensor_RequestAnalog(&huart2);
 
-  I2C_Scan(&hi2c1);
-  I2C_Scan(&hi2c2);
-
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+
 
   HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
 
