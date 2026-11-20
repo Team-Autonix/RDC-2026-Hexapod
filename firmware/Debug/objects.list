@@ -1,6 +1,6 @@
+"./Core/Src/ICM20602.o"
 "./Core/Src/VL53L0X.o"
 "./Core/Src/main.o"
-"./Core/Src/mpu6050.o"
 "./Core/Src/pca9685.o"
 "./Core/Src/pcf8575.o"
 "./Core/Src/stm32f4xx_hal_msp.o"

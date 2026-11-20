@@ -31,8 +31,8 @@
 #include <stdio.h>
 #include "VL53L0X.h"
 #include "tcs3472.h"
-#include "ICM_20948_C.h"
-
+#include <math.h>
+#include "ICM20602.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -94,6 +94,10 @@ void I2C_Scan(I2C_HandleTypeDef *hi2c);
 void Color_Sensor_Check();
 void Print_IR_Array(void);
 void Update_Sensors();
+void Sensors_Init(void);
+float Get_Yaw_Continuously(void);
+void Get_the_ball(void);
+void Drop_the_ball(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -103,6 +107,8 @@ void Update_Sensors();
 #define TURN_GAIN         0.25f   // scale per unit of error (full turn at ~ deadband + 20)
 #define TURN_MIN_SCALE    0.40f   // smallest turn amplitude once outside the deadband
 #define TURN_DIR          -1       // flip to -1 if the robot turns the wrong way
+
+#define ICM_ADDR (0x69 << 1)
 
 int16_t pwm_last[16];             // last commanded PWM value per PCA9685 channel
 
@@ -124,6 +130,8 @@ uint16_t sensor_digital[8];
 uint8_t buffer_index = 0;
 uint8_t final_buffer_index = 0;
 
+uint32_t previousTime = 0;
+
 char buffer[RX_BUFFER_SIZE];
 char final_buffer[RX_BUFFER_SIZE];
 char final_buffer_analog[RX_BUFFER_SIZE];
@@ -134,7 +142,6 @@ const float SETPOINT = 45.0f;          // Ideal center line position
 const float ERROR_TOLERANCE = 2.5f;
 
 TCS3472 tcs;
-
 
 int _write(int file, char *ptr, int len)
 {
@@ -189,10 +196,6 @@ int16_t turnL_pos2[6];
 int16_t turnR_pos1[6];
 int16_t turnR_pos2[6];
 
-
-
-
-
 /* USER CODE END 0 */
 
 /**
@@ -238,6 +241,10 @@ int main(void)
   I2C_Scan(&hi2c2);
   I2C_Scan(&hi2c3);
 
+  ICM20602_ResetYaw();
+  Sensors_Init();
+
+  previousTime = HAL_GetTick();
 
 //  PCA9685_SetPWM(&hi2c2, 7, 0, 445);
 //
@@ -247,35 +254,8 @@ int main(void)
 //  PCA9685_SetPWM(&hi2c2, 8, 0, 250);
 //  PCA9685_SetPWM(&hi2c2, 10, 0, 250);
 //  PCA9685_SetPWM(&hi2c2, 12, 0, 275);
-  
+
 /* USER CODE BEGIN 2 */
-
-  // 1. Scan I2C3 bus to confirm the chip is wired and powered (expect 0x68 or 0x69)
-  printf("\r\n--- Testing ICM-20948 on I2C3 ---\r\n");
-  I2C_Scan(&hi2c3);
-
-  // 2. Initialize the ICM-20948 library
-  ICM_20948_Device_t myICM;
-  ICM_20948_Status_e status = ICM_20948_init_i2c(&myICM, &hi2c3, ICM_20948_I2C_ADDR_AD0);
-  // Note: If I2C_Scan shows 0x69 instead of 0x68, change ICM_20948_I2C_ADDR_AD0 to ICM_20948_I2C_ADDR_AD1
-
-  printf("ICM Init Status: %d (0 = OK)\r\n", status);
-
-  // 3. Read and print live Gyro Z-axis values in a loop
-  ICM_20948_AGMT_t agmt;
-  while (1)
-  {
-      if (ICM_20948_get_agmt(&myICM, &agmt) == ICM_20948_Stat_Ok)
-      {
-          // Print raw signed Z-axis rate
-          printf("Gyro Z Raw: %6d\r\n", agmt.gyr.axes.z);
-      }
-      else
-      {
-          printf("Gyro Read Error!\r\n");
-      }
-      HAL_Delay(200);
-  }
 
   /* USER CODE END 2 */
   if (HAL_UART_Receive_IT(&huart2, &rx_char, 1) != HAL_OK)
@@ -288,27 +268,8 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-
-
-  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
-
   setTimeout(500);
-  /*
-     if (!initVL53L0X(1, &hi2c1)) {
-        printf("VL53L0X init FAILED\r\n");
-        while (1);
-    }
-    startContinuous(0);
-    */
 
-  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
-    printf("TCS setup: %d\r\n", (int)st);
-    if (st == HAL_OK) {
-        TCS3472_setIntegrationTime(&tcs, 0xEB);
-        TCS3472_setGain(&tcs, TCS3472_REG_CONTROL_AGAIN_4X);
-        TCS3472_enable(&tcs);
-        HAL_Delay(60);
-     }
   uint8_t exit_idle_mode = 0;
 
   while (!exit_idle_mode) {
@@ -363,7 +324,6 @@ int main(void)
                       uint16_t dist = readRangeContinuousMillimeters(&tofStats) - 40;
                       int len;
 
-
                       if (timeoutOccurred()) {
                           len = snprintf(btMsg, sizeof(btMsg), "Dist=TIMEOUT\r\n");
                       } else {
@@ -378,7 +338,14 @@ int main(void)
               }
 
               if (i == 3) {
-                  // printf("Button 3 pressed\r\n");
+            	  while (1)
+            	  {
+            	      float yaw = Get_Yaw_Continuously();
+
+            	      printf("Yaw: %.2f\r\n", yaw);
+
+            	      HAL_Delay(10);
+            	  }
               }
           }
       }
@@ -417,7 +384,6 @@ int main(void)
 //
 //	  HAL_Delay(2000);
 
-
       for (uint8_t i = 0; i < 4; i++) {
           if (Button_UpdateMulti(i)) {
               if (i == 0) {
@@ -437,9 +403,6 @@ int main(void)
                 	Drop_the_ball();
             	}
 
-
-
-
             if(i==2){
             	printf("Button 2 second pressed\r\n");
             	Gait_Step_Forward();
@@ -448,10 +411,6 @@ int main(void)
 
 
       }
-
-
-
-
 
 
 	//Gait_Step_Forward();
@@ -891,6 +850,8 @@ void I2C_Scan(I2C_HandleTypeDef *hi2c)
 
     printf("I2C scan complete\r\n");
 }
+
+
 
 void Gait_Turn_Proportional(float line_error)
 {
@@ -1335,6 +1296,52 @@ void Drop_the_ball(void)
 	        PCA9685_SetPWM(&hi2c2, 13, 0, i);
 	        HAL_Delay(10);
 	    }
+}
+
+void Sensors_Init(void){
+
+	// ICM20602 Initialization
+	  if (ICM20602_Init(&hi2c3) != HAL_OK)
+	  {
+	      printf("ICM20602 initialization failed!\r\n");
+	      Error_Handler();
+	  }
+
+	  printf("ICM20602 detected!\r\n");
+
+	  printf("Keep robot stationary...\r\n");
+
+	  if (ICM20602_Calibrate() != HAL_OK)
+	  {
+	      printf("Calibration failed!\r\n");
+	      Error_Handler();
+	  }
+
+	  printf("Calibration completed!\r\n");
+
+	// Color Sensor Initialization
+
+	  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
+	    printf("TCS setup: %d\r\n", (int)st);
+	    if (st == HAL_OK) {
+	        TCS3472_setIntegrationTime(&tcs, 0xEB);
+	        TCS3472_setGain(&tcs, TCS3472_REG_CONTROL_AGAIN_4X);
+	        TCS3472_enable(&tcs);
+	        HAL_Delay(60);
+	     }
+
+}
+
+float Get_Yaw_Continuously(void)
+{
+    uint32_t currentTime = HAL_GetTick();
+
+    float dt = (currentTime - previousTime) / 1000.0f;
+    previousTime = currentTime;
+
+    ICM20602_UpdateYaw(dt);
+
+    return ICM20602_GetYaw();
 }
 
 
