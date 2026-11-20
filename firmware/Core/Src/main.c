@@ -113,8 +113,8 @@ volatile uint8_t  message_ready_analog_1 = 0;
 
 Button_t buttons[4] = {0};
 
-GPIO_TypeDef* BUTTON_PORT[4] = {GPIOA, GPIOB, GPIOB, GPIOB};
-uint16_t BUTTON_PIN[4] = {GPIO_PIN_6, GPIO_PIN_0, GPIO_PIN_1, GPIO_PIN_2};
+GPIO_TypeDef* BUTTON_PORT[4] = {GPIOA, GPIOB, GPIOB, GPIOA};
+uint16_t BUTTON_PIN[4] = {GPIO_PIN_6, GPIO_PIN_0, GPIO_PIN_1, GPIO_PIN_5};
 
 uint16_t sensor_analog[8];
 uint16_t sensor_digital[8];
@@ -231,16 +231,7 @@ int main(void)
 
   PCA9685_Init(&hi2c2);
   PCA9685_SetPWMFreq(&hi2c2, 50);
-
-  
   Gait_Init();
-
-
-  //Get_the_ball();
-  //HAL_Delay(2000);
-  //Drop_the_ball();
-
-
 
 //  PCA9685_SetPWM(&hi2c2, 7, 0, 445);
 //
@@ -261,25 +252,20 @@ int main(void)
   I2C_Scan(&hi2c2);
 
   /* USER CODE END 2 */
-/*
-  while(1){
-	    PCA9685_SetPWM(&hi2c2, 7, 0, 445);
-	    PCA9685_SetPWM(&hi2c2, 8, 0, 375);
-	    PCA9685_SetPWM(&hi2c2, 9, 0, 375);
-	    PCA9685_SetPWM(&hi2c2, 10, 0, 350);
-	    PCA9685_SetPWM(&hi2c2, 11, 0, 225);
-	    PCA9685_SetPWM(&hi2c2, 12, 0, 475);
-	    HAL_Delay(1000);
-  } */
+
+  /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 
+  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
 
   setTimeout(500);
-    if (!initVL53L0X(1, &hi2c1)) {
+  /*
+     if (!initVL53L0X(1, &hi2c1)) {
         printf("VL53L0X init FAILED\r\n");
         while (1);
     }
     startContinuous(0);
+    */
 
   HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
     printf("TCS setup: %d\r\n", (int)st);
@@ -736,11 +722,22 @@ static void MX_GPIO_Init(void)
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
   /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
-  /*Configure GPIO pin : PA6 */
-  GPIO_InitStruct.Pin = GPIO_PIN_6;
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin : PC13 */
+  GPIO_InitStruct.Pin = GPIO_PIN_13;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PA5 PA6 */
+  GPIO_InitStruct.Pin = GPIO_PIN_5|GPIO_PIN_6;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
