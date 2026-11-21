@@ -336,8 +336,41 @@ int main(void)
                       HAL_Delay(200);
                   }
               }
+                if (i == 2) {
+                    printf("Button 2 pressed - distance mode ON\r\n");
+                    HAL_Delay(300); // debounce the entry press
 
-              if (i == 2) {
+                    while (1) {
+                        // press button 2 or 1 again -> leave this mode
+                        if (Button_UpdateMulti(2) || Button_UpdateMulti(1)) {
+                            printf("Button 2 pressed - distance mode OFF\r\n");
+                            HAL_Delay(300); // debounce the exit press
+                            break;
+                        }
+
+                        int32_t raw_dist = (int32_t)readRangeContinuousMillimeters(&tofStats);
+                        int32_t dist = raw_dist - 40;
+                        if (dist < 0) dist = 0; // prevent negative values
+
+                        int len;
+                        if (timeoutOccurred()) {
+                            len = snprintf(btMsg, sizeof(btMsg), "Dist=TIMEOUT\r\n");
+                        }
+                        else if (dist <= 100) { // Obstacle within 10 cm (100 mm) -- change to (dist > 100) if checking above 10 cm
+                            len = snprintf(btMsg, sizeof(btMsg), "Dist=%ld mm -> there is a obstacle\r\n", (long)dist);
+                        }
+                        else {
+                            len = snprintf(btMsg, sizeof(btMsg), "Dist=%ld mm\r\n", (long)dist);
+                        }
+
+                        printf("%s", btMsg);                                    // print via _write (USART6)
+                        HAL_UART_Transmit(&huart6, (uint8_t*)btMsg, len, 100);  // Bluetooth (USART6)
+
+                        HAL_Delay(100);
+                    }
+                }
+
+              /*if (i == 2) {
                   printf("Button 2 pressed - distance mode ON\r\n");
                   HAL_Delay(300);                       // debounce the entry press
 
@@ -362,8 +395,11 @@ int main(void)
                       HAL_UART_Transmit(&huart6, (uint8_t*)btMsg, len, 100);  // Bluetooth (USART6)
 
                       HAL_Delay(100);
+
+                      
                   }
-              }
+              }*/
+
 
               if (i == 3) {
             	  //Gait_Turn_Left_90();
@@ -1547,6 +1583,15 @@ void Sensors_Init(void){
 	        TCS3472_enable(&tcs);
 	        HAL_Delay(60);
 	     }
+
+    // VL53L0X Distance Sensor Initialization (on hi2c1)
+	  setTimeout(500);
+	  if (!initVL53L0X(1, &hi2c1)) {
+	      printf("VL53L0X init FAILED!\r\n");
+	  } else {
+	      startContinuous(0);
+	      printf("VL53L0X ready!\r\n");
+	  }
 
 }
 
