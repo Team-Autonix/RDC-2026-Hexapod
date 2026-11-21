@@ -289,6 +289,10 @@ int main(void)
   ICM20602_ResetYaw();
   Sensors_Init();
 
+  SSD1306_Init(&hi2c2);
+
+  DISPLAY("TEAM", "AUTONIX");
+
   previousTime = HAL_GetTick();
 
 //  PCA9685_SetPWM(&hi2c2, 7, 0, 445);
