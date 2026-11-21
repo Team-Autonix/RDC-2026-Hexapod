@@ -33,6 +33,7 @@
 #include "tcs3472.h"
 #include <math.h>
 #include "ICM20602.h"
+#include <stdbool.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -88,6 +89,7 @@ static void MX_USART2_UART_Init(void);
 static void MX_USART6_UART_Init(void);
 static void MX_I2C3_Init(void);
 /* USER CODE BEGIN PFP */
+bool Is_cylinder_detected(void);
 void Gait_Turn_Proportional(float line_error);
 void Line_Follow_Step(float line_error);
 uint8_t Button_UpdateMulti(uint8_t idx);
@@ -348,23 +350,12 @@ int main(void)
                             break;
                         }
 
-                        int32_t raw_dist = (int32_t)readRangeContinuousMillimeters(&tofStats);
-                        int32_t dist = raw_dist - 40;
-                        if (dist < 0) dist = 0; // prevent negative values
-
-                        int len;
-                        if (timeoutOccurred()) {
-                            len = snprintf(btMsg, sizeof(btMsg), "Dist=TIMEOUT\r\n");
+                        if (Is_cylinder_detected()) {
+                            printf("there is a obstacle\r\n");
+                            // e.g., Get_the_ball();
+                        } else {
+                            printf("Clear\r\n");
                         }
-                        else if (dist <= 100) { // Obstacle within 10 cm (100 mm) -- change to (dist > 100) if checking above 10 cm
-                            len = snprintf(btMsg, sizeof(btMsg), "Dist=%ld mm -> there is a obstacle\r\n", (long)dist);
-                        }
-                        else {
-                            len = snprintf(btMsg, sizeof(btMsg), "Dist=%ld mm\r\n", (long)dist);
-                        }
-
-                        printf("%s", btMsg);                                    // print via _write (USART6)
-                        HAL_UART_Transmit(&huart6, (uint8_t*)btMsg, len, 100);  // Bluetooth (USART6)
 
                         HAL_Delay(100);
                     }
@@ -1605,6 +1596,31 @@ float Get_Yaw_Continuously(void)
     ICM20602_UpdateYaw(dt);
 
     return ICM20602_GetYaw();
+}
+
+/**
+ * @brief Checks if a cylinder/obstacle is within 10 cm (100 mm) of the VL53L0X sensor.
+ * @return true if obstacle detected (<= 100 mm), false otherwise.
+ */
+bool Is_cylinder_detected(void)
+{
+    int32_t raw_dist = (int32_t)readRangeContinuousMillimeters(&tofStats);
+
+    if (timeoutOccurred()) {
+        return false; // Ignore invalid timeout readings
+    }
+
+    int32_t dist = raw_dist - 40;
+    if (dist < 0) {
+        dist = 0;
+    }
+
+    // Return true if object is within 10 cm (100 mm)
+    if (dist <= 100) {
+        return true;
+    }
+
+    return false;
 }
 
 
