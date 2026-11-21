@@ -31,7 +31,9 @@
 #include <stdio.h>
 #include "VL53L0X.h"
 #include "tcs3472.h"
-
+#include <math.h>
+#include "ICM20602.h"
+#include <stdbool.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -44,6 +46,8 @@
 #define MAX_STEER_TRIM  40
 #define RX_BUFFER_SIZE 125
 #define DEBOUNCE_TIME 20
+
+
 
 /* USER CODE END PD */
 
@@ -72,6 +76,7 @@ TCS3472 tcs;
 statInfo_t_VL53L0X tofStats;
 char msg[64];
 char btMsg[64];
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -84,6 +89,7 @@ static void MX_USART2_UART_Init(void);
 static void MX_USART6_UART_Init(void);
 static void MX_I2C3_Init(void);
 /* USER CODE BEGIN PFP */
+bool Is_cylinder_detected(void);
 void Gait_Turn_Proportional(float line_error);
 void Line_Follow_Step(float line_error);
 uint8_t Button_UpdateMulti(uint8_t idx);
@@ -92,6 +98,25 @@ void I2C_Scan(I2C_HandleTypeDef *hi2c);
 void Color_Sensor_Check();
 void Print_IR_Array(void);
 void Update_Sensors();
+void Sensors_Init(void);
+float Get_Yaw_Continuously(void);
+void Get_the_ball(void);
+void Drop_the_ball(void);
+void Gait_Step_Forward_With_Yaw(void);
+static void Delay_With_Yaw(uint32_t ms);
+float Yaw_GetError(void);
+void Gait_Turn_Proportional_Yaw(float yaw_error);
+void Gait_Yaw_Step(void);
+static void Turn_Run(int16_t *pos1, int16_t *pos2, float angle_deg);
+void Gait_Turn_Left_90(void);
+void Gait_Turn_Right_90(void);
+#define YAW_STOP_TOL  1.0f
+static uint8_t Turn_Done(float start_err);
+static uint8_t Smooth_Move_Turn(int8_t *channels, int16_t *from_vals, int16_t *to_vals,
+                                int8_t count, int16_t steps, int32_t step_delay_ms, float start_err);
+static void Turn_Run(int16_t *pos1, int16_t *pos2, float angle_deg);
+/* USER CODE BEGIN PFP */
+
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -101,6 +126,13 @@ void Update_Sensors();
 #define TURN_GAIN         0.25f   // scale per unit of error (full turn at ~ deadband + 20)
 #define TURN_MIN_SCALE    0.40f   // smallest turn amplitude once outside the deadband
 #define TURN_DIR          -1       // flip to -1 if the robot turns the wrong way
+
+#define YAW_DEADBAND     6.0f    // |error| below this -> walk straight (degrees)
+#define YAW_TURN_GAIN    0.20f   // scale per degree beyond the deadband (full turn at ~deadband + 30°)
+#define YAW_TURN_MIN     0.30f   // smallest turn amplitude once outside the deadband
+#define YAW_DIR          1       // change to -1 if it turns the wrong way
+
+#define ICM_ADDR (0x69 << 1)
 
 int16_t pwm_last[16];             // last commanded PWM value per PCA9685 channel
 
@@ -113,14 +145,16 @@ volatile uint8_t  message_ready_analog_1 = 0;
 
 Button_t buttons[4] = {0};
 
-GPIO_TypeDef* BUTTON_PORT[4] = {GPIOA, GPIOB, GPIOB, GPIOB};
-uint16_t BUTTON_PIN[4] = {GPIO_PIN_6, GPIO_PIN_0, GPIO_PIN_1, GPIO_PIN_2};
+GPIO_TypeDef* BUTTON_PORT[4] = {GPIOA, GPIOB, GPIOB, GPIOA};
+uint16_t BUTTON_PIN[4] = {GPIO_PIN_6, GPIO_PIN_0, GPIO_PIN_1, GPIO_PIN_5};
 
 uint16_t sensor_analog[8];
 uint16_t sensor_digital[8];
 
 uint8_t buffer_index = 0;
 uint8_t final_buffer_index = 0;
+
+uint32_t previousTime = 0;
 
 char buffer[RX_BUFFER_SIZE];
 char final_buffer[RX_BUFFER_SIZE];
@@ -132,7 +166,6 @@ const float SETPOINT = 45.0f;          // Ideal center line position
 const float ERROR_TOLERANCE = 2.5f;
 
 TCS3472 tcs;
-
 
 int _write(int file, char *ptr, int len)
 {
@@ -188,8 +221,10 @@ int16_t turnR_pos1[6];
 int16_t turnR_pos2[6];
 
 
+#define MAX_STEER_TRIM 40
 
-
+float target_yaw = 0.0f;
+float YAW_KP = 5.0f;
 
 /* USER CODE END 0 */
 
@@ -231,16 +266,15 @@ int main(void)
 
   PCA9685_Init(&hi2c2);
   PCA9685_SetPWMFreq(&hi2c2, 50);
-
-  
   Gait_Init();
+  I2C_Scan(&hi2c1);
+  I2C_Scan(&hi2c2);
+  I2C_Scan(&hi2c3);
 
+  ICM20602_ResetYaw();
+  Sensors_Init();
 
-  //Get_the_ball();
-  //HAL_Delay(2000);
-  //Drop_the_ball();
-
-
+  previousTime = HAL_GetTick();
 
 //  PCA9685_SetPWM(&hi2c2, 7, 0, 445);
 //
@@ -250,45 +284,22 @@ int main(void)
 //  PCA9685_SetPWM(&hi2c2, 8, 0, 250);
 //  PCA9685_SetPWM(&hi2c2, 10, 0, 250);
 //  PCA9685_SetPWM(&hi2c2, 12, 0, 275);
-  
+
+/* USER CODE BEGIN 2 */
+
+  /* USER CODE END 2 */
   if (HAL_UART_Receive_IT(&huart2, &rx_char, 1) != HAL_OK)
   {
       printf("UART RX start failed\r\n");
   }
   LineSensor_RequestAnalog(&huart2);
 
-  I2C_Scan(&hi2c1);
-  I2C_Scan(&hi2c2);
-
   /* USER CODE END 2 */
-/*
-  while(1){
-	    PCA9685_SetPWM(&hi2c2, 7, 0, 445);
-	    PCA9685_SetPWM(&hi2c2, 8, 0, 375);
-	    PCA9685_SetPWM(&hi2c2, 9, 0, 375);
-	    PCA9685_SetPWM(&hi2c2, 10, 0, 350);
-	    PCA9685_SetPWM(&hi2c2, 11, 0, 225);
-	    PCA9685_SetPWM(&hi2c2, 12, 0, 475);
-	    HAL_Delay(1000);
-  } */
+
+  /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-
-
   setTimeout(500);
-    if (!initVL53L0X(1, &hi2c1)) {
-        printf("VL53L0X init FAILED\r\n");
-        while (1);
-    }
-    startContinuous(0);
 
-  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
-    printf("TCS setup: %d\r\n", (int)st);
-    if (st == HAL_OK) {
-        TCS3472_setIntegrationTime(&tcs, 0xEB);
-        TCS3472_setGain(&tcs, TCS3472_REG_CONTROL_AGAIN_4X);
-        TCS3472_enable(&tcs);
-        HAL_Delay(60);
-     }
   uint8_t exit_idle_mode = 0;
 
   while (!exit_idle_mode) {
@@ -327,38 +338,51 @@ int main(void)
                       HAL_Delay(200);
                   }
               }
+                if (i == 2) {
+                    printf("Button 2 pressed - distance mode ON\r\n");
+                    HAL_Delay(300); // debounce the entry press
 
-              if (i == 2) {
-                  printf("Button 2 pressed - distance mode ON\r\n");
-                  HAL_Delay(300);                       // debounce the entry press
+                    while (1) {
+                        // press button 2 or 1 again -> leave this mode
+                        if (Button_UpdateMulti(2) || Button_UpdateMulti(1)) {
+                            printf("Button 2 pressed - distance mode OFF\r\n");
+                            HAL_Delay(300); // debounce the exit press
+                            break;
+                        }
 
-                  while (1) {
-                      // press button 2 again -> leave this mode
-                      if (Button_UpdateMulti(2)||Button_UpdateMulti(1)) {
-                          printf("Button 2 pressed - distance mode OFF\r\n");
-                          HAL_Delay(300);               // debounce the exit press
-                          break;
-                      }
+                        if (Is_cylinder_detected()) {
+                            printf("there is a obstacle\r\n");
+                            // e.g., Get_the_ball();
+                        } else {
+                            printf("Clear\r\n");
+                        }
 
-                      uint16_t dist = readRangeContinuousMillimeters(&tofStats) - 40;
-                      int len;
+                        HAL_Delay(100);
+                    }
+                }
 
 
-                      if (timeoutOccurred()) {
-                          len = snprintf(btMsg, sizeof(btMsg), "Dist=TIMEOUT\r\n");
-                      } else {
-                          len = snprintf(btMsg, sizeof(btMsg), "Dist=%u mm\r\n", dist);
-                      }
-
-                      printf("%s", btMsg);                                    // serial terminal (USART2)
-                      HAL_UART_Transmit(&huart6, (uint8_t*)btMsg, len, 100);  // Bluetooth (USART6)
-
-                      HAL_Delay(100);
-                  }
-              }
 
               if (i == 3) {
-                  // printf("Button 3 pressed\r\n");
+<<<<<<< HEAD
+            	  HAL_Delay(300);
+            	  Task1_Run();
+
+=======
+            	  //Gait_Turn_Left_90();
+            	  //HAL_Delay(500);
+            	  Gait_Turn_Right_90();
+            	  HAL_Delay(500);
+            	  /*
+            	  while (1)
+            	  {
+            	      float yaw = Get_Yaw_Continuously();
+
+            	      printf("Yaw: %.2f\r\n", yaw);
+
+            	      HAL_Delay(5);
+              } */
+>>>>>>> f16391b95590831732b8580d3eb0884e9207a0f9
               }
           }
       }
@@ -397,12 +421,18 @@ int main(void)
 //
 //	  HAL_Delay(2000);
 
-
       for (uint8_t i = 0; i < 4; i++) {
           if (Button_UpdateMulti(i)) {
               if (i == 0) {
             	  printf("Button 0 second pressed\r\n");
             	  HAL_Delay(1000);
+
+            	  target_yaw = ICM20602_GetYaw();
+            	  previousTime = HAL_GetTick();
+            	  while (1)
+            	  {
+            	      Gait_Yaw_Step();
+            	  }
 
             	  while(1){
             		    Update_Sensors();
@@ -417,9 +447,6 @@ int main(void)
                 	Drop_the_ball();
             	}
 
-
-
-
             if(i==2){
             	printf("Button 2 second pressed\r\n");
             	Gait_Step_Forward();
@@ -428,10 +455,6 @@ int main(void)
 
 
       }
-
-
-
-
 
 
 	//Gait_Step_Forward();
@@ -736,11 +759,22 @@ static void MX_GPIO_Init(void)
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
   /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
-  /*Configure GPIO pin : PA6 */
-  GPIO_InitStruct.Pin = GPIO_PIN_6;
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin : PC13 */
+  GPIO_InitStruct.Pin = GPIO_PIN_13;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PA5 PA6 */
+  GPIO_InitStruct.Pin = GPIO_PIN_5|GPIO_PIN_6;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
@@ -765,7 +799,7 @@ void Smooth_Move(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t 
             PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)current_val);
             pwm_last[channels[ch]] = (int16_t)current_val;
         }
-        HAL_Delay(step_delay_ms);
+        Delay_With_Yaw(step_delay_ms);
     }
 }
 
@@ -860,6 +894,8 @@ void I2C_Scan(I2C_HandleTypeDef *hi2c)
 
     printf("I2C scan complete\r\n");
 }
+
+
 
 void Gait_Turn_Proportional(float line_error)
 {
@@ -1153,6 +1189,184 @@ void Gait_Step_Forward_With_Line(float line_error, float Kp)
     HAL_Delay(30);
 }
 
+float Yaw_GetError(void)
+{
+    float err = YAW_DIR * (target_yaw - ICM20602_GetYaw());
+
+    // wrap to -180..180
+    while (err > 180.0f)  err -= 360.0f;
+    while (err < -180.0f) err += 360.0f;
+
+    return err;
+}
+
+void Gait_Turn_Proportional_Yaw(float yaw_error)
+{
+    float mag = (yaw_error < 0) ? -yaw_error : yaw_error;
+
+    // Scale: bigger error -> bigger turn
+    float scale = (mag - YAW_DEADBAND) * YAW_TURN_GAIN;
+    if (scale < YAW_TURN_MIN) scale = YAW_TURN_MIN;
+    if (scale > 1.0f)         scale = 1.0f;
+
+    // error > 0 -> turn left, error < 0 -> turn right
+    int16_t *tpl1 = (yaw_error > 0) ? turnL_pos1 : turnR_pos1;
+    int16_t *tpl2 = (yaw_error > 0) ? turnL_pos2 : turnR_pos2;
+
+    int16_t p1[6], p2[6], start[6];
+    for (int8_t i = 0; i < 6; i++) {
+        p1[i]    = swing_neutral[i] + (int16_t)((float)(tpl1[i] - swing_neutral[i]) * scale);
+        p2[i]    = swing_neutral[i] + (int16_t)((float)(tpl2[i] - swing_neutral[i]) * scale);
+        start[i] = pwm_last[swing_channels[i]];
+    }
+
+    // Phase 1: Tripod A in air swings to p1, Tripod B pushes
+    Smooth_Move(swing_channels, start, p1, 6, 40, 10);
+    Delay_With_Yaw(30);
+
+    // Already straight again? Stop turning. Positions are saved in pwm_last[]
+    float e = Yaw_GetError();
+    if (e < 0) e = -e;
+    if (e <= YAW_DEADBAND) return;
+
+    // Weight transfer: A down, B up
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    Delay_With_Yaw(30);
+
+    // Phase 2: Tripod B in air swings to p2, Tripod A pushes
+    Smooth_Move(swing_channels, p1, p2, 6, 40, 10);
+    Delay_With_Yaw(30);
+
+    // Weight transfer: B down, A up
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    Delay_With_Yaw(30);
+}
+
+void Gait_Yaw_Step(void)
+{
+    float err = Yaw_GetError();
+    float mag = (err < 0) ? -err : err;
+
+    printf("Target: %.1f | Err: %.1f\r\n", target_yaw, err);
+
+    if (mag <= YAW_DEADBAND) {
+        Gait_Step_Forward();              // straight
+    } else {
+    	printf("correcting\r\n");
+        Gait_Turn_Proportional_Yaw(err);  // turn, then next call re-checks
+    }
+}
+
+static void Delay_With_Yaw(uint32_t ms)
+{
+    uint32_t t0 = HAL_GetTick();
+    while ((HAL_GetTick() - t0) < ms)
+    {
+        Get_Yaw_Continuously();
+        printf("Err: %.1f\r\n", Yaw_GetError());
+        HAL_Delay(2);
+    }
+}
+
+
+
+
+
+static uint8_t Turn_Done(float start_err)
+{
+    float e = Yaw_GetError();
+
+    if (e * start_err <= 0.0f) return 1;    // crossed zero
+    if (fabsf(e) <= YAW_STOP_TOL) return 1; // close enough
+    return 0;
+}
+
+// Same as Smooth_Move, but returns 1 if it stopped early
+static uint8_t Smooth_Move_Turn(int8_t *channels, int16_t *from_vals, int16_t *to_vals,
+                                int8_t count, int16_t steps, int32_t step_delay_ms, float start_err)
+{
+    for (int16_t i = 1; i <= steps; i++)
+    {
+        for (int8_t ch = 0; ch < count; ch++)
+        {
+            int32_t cur = (int32_t)from_vals[ch] +
+                          (((int32_t)to_vals[ch] - (int32_t)from_vals[ch]) * i) / steps;
+            PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)cur);
+            pwm_last[channels[ch]] = (int16_t)cur;
+        }
+        Delay_With_Yaw(step_delay_ms);
+
+        if (Turn_Done(start_err)) return 1;
+    }
+    return 0;
+}
+
+
+// Repeats the turn gait until the yaw has changed by angle_deg (+ = left, - = right)
+static void Turn_Run(int16_t *pos1, int16_t *pos2, float angle_deg)
+{
+    // fresh dt, then set the target relative to the current heading
+    previousTime = HAL_GetTick();
+    Get_Yaw_Continuously();
+    target_yaw = ICM20602_GetYaw() + YAW_DIR * angle_deg;
+
+    float start_err = Yaw_GetError();     // about +90 or -90
+
+    printf("START yaw=%.1f target=%.1f start_err=%.1f\r\n",
+           ICM20602_GetYaw(), target_yaw, start_err);
+
+    uint32_t t0 = HAL_GetTick();
+    int16_t start[6];
+
+    while (!Turn_Done(start_err))
+    {
+        if (HAL_GetTick() - t0 > 20000)   // safety timeout
+        {
+            printf("Turn timeout\r\n");
+            break;
+        }
+
+        for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+
+        // Phase 1: Tripod A in air swings, Tripod B pushes
+        if (Smooth_Move_Turn(swing_channels, start, pos1, 6, 70, 10, start_err))
+            break;                        // stopped early: legs already in rest state
+        Delay_With_Yaw(50);
+
+        // Weight transfer: A down, B up
+        Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+        Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+        Delay_With_Yaw(50);
+
+        // Phase 2: Tripod B in air swings, Tripod A pushes
+        uint8_t stopped = Smooth_Move_Turn(swing_channels, pos1, pos2, 6, 70, 10, start_err);
+        Delay_With_Yaw(50);
+
+        // Weight transfer back: B down, A up (always, even after an early stop)
+        Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+        Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+        Delay_With_Yaw(50);
+
+        if (stopped) break;
+    }
+
+    printf("END yaw=%.1f\r\n", ICM20602_GetYaw());
+    printf("Turn done. Err: %.1f\r\n", Yaw_GetError());
+}
+
+void Gait_Turn_Left_90(void)
+{
+    Turn_Run(turnL_pos1, turnL_pos2, 90.0f);
+}
+
+void Gait_Turn_Right_90(void)
+{
+    Turn_Run(turnR_pos1, turnR_pos2, -90.0f);
+}
+
+
 void Color_Sensor_Check(){
 	  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
 	  if (st != HAL_OK) {
@@ -1305,6 +1519,275 @@ void Drop_the_ball(void)
 	        HAL_Delay(10);
 	    }
 }
+
+void Sensors_Init(void){
+
+	// ICM20602 Initialization
+	  if (ICM20602_Init(&hi2c3) != HAL_OK)
+	  {
+	      printf("ICM20602 initialization failed!\r\n");
+	      Error_Handler();
+	  }
+
+	  printf("ICM20602 detected!\r\n");
+
+	  printf("Keep robot stationary...\r\n");
+
+	  if (ICM20602_Calibrate() != HAL_OK)
+	  {
+	      printf("Calibration failed!\r\n");
+	      Error_Handler();
+	  }
+
+	  printf("Calibration completed!\r\n");
+
+	// Color Sensor Initialization
+
+	  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
+	    printf("TCS setup: %d\r\n", (int)st);
+	    if (st == HAL_OK) {
+	        TCS3472_setIntegrationTime(&tcs, 0xEB);
+	        TCS3472_setGain(&tcs, TCS3472_REG_CONTROL_AGAIN_4X);
+	        TCS3472_enable(&tcs);
+	        HAL_Delay(60);
+	     }
+
+    // VL53L0X Distance Sensor Initialization (on hi2c1)
+	  setTimeout(500);
+	  if (!initVL53L0X(1, &hi2c1)) {
+	      printf("VL53L0X init FAILED!\r\n");
+	  } else {
+	      startContinuous(0);
+	      printf("VL53L0X ready!\r\n");
+	  }
+
+}
+
+float Get_Yaw_Continuously(void)
+{
+    uint32_t currentTime = HAL_GetTick();
+
+    float dt = (currentTime - previousTime) / 1000.0f;
+    previousTime = currentTime;
+
+    ICM20602_UpdateYaw(dt);
+
+    return ICM20602_GetYaw();
+}
+
+/**
+ * @brief Checks if a cylinder/obstacle is within 10 cm (100 mm) of the VL53L0X sensor.
+ * @return true if obstacle detected (<= 100 mm), false otherwise.
+ */
+bool Is_cylinder_detected(void)
+{
+    int32_t raw_dist = (int32_t)readRangeContinuousMillimeters(&tofStats);
+
+    if (timeoutOccurred()) {
+        return false; // Ignore invalid timeout readings
+    }
+
+    int32_t dist = raw_dist - 40;
+    if (dist < 0) {
+        dist = 0;
+    }
+
+    // Return true if object is within 10 cm (100 mm)
+    if (dist <= 100) {
+        return true;
+    }
+
+    return false;
+}
+
+extern void Gait_Turn_Left_90(void);
+extern void Gait_Turn_Right_90(void);
+extern uint8_t Is_Cylinder_Detected(void); // Returns 1 if cylinder is in front
+//extern void Grab_Ball_And_Store(void);     // Reads color, grabs & stores ball
+
+// Returns 1 when the IR bar crosses a junction (T or +)
+uint8_t Is_Junction_Detected(void)
+{
+    uint8_t active = 0;
+    for (int i = 0; i < 8; i++) {
+        // Using digital array (change to == 0 if your module is active-LOW)
+        if (sensor_digital[i] == 1) {
+            active++;
+        }
+    }
+    return (active >= 5);
+}
+
+
+typedef enum { NORTH = 0, EAST = 1, SOUTH = 2, WEST = 3 } Heading;
+typedef struct { int8_t x, y; } Point;
+
+// Yellow S-path from START -> (2,0) ... -> (0,2) -> END
+static const Point search_path[] = {
+    {2,0}, {1,0}, {0,0}, {0,1}, {1,1}, {2,1}, {2,2}, {1,2}, {0,2}
+};
+#define SEARCH_LEN 9
+
+// Returns the compass heading from 'a' to adjacent node 'b'
+static Heading Get_Heading(Point a, Point b)
+{
+    if (b.y > a.y) return NORTH;
+    if (b.y < a.y) return SOUTH;
+    if (b.x > a.x) return EAST;
+    return WEST;
+}
+
+// Turns the robot from cur_dir to target_dir using your 90-degree functions
+static void Turn_To_Heading(Heading *cur_dir, Heading target)
+{
+    int diff = (target - *cur_dir + 4) % 4;
+    if (diff == 1) {
+        Gait_Turn_Right_90();
+    } else if (diff == 3) {
+        Gait_Turn_Left_90();
+    } else if (diff == 2) {
+        Gait_Turn_Right_90();
+        Gait_Turn_Right_90();
+    }
+    *cur_dir = target;
+}
+
+// Loads the shortest clear path from cur_pos to (0,2) avoiding the cylinder at blocked_pos
+static int Load_Exit_Path(Point blocked_pos, Point *out_path)
+{
+    if (blocked_pos.x == 1 && blocked_pos.y == 0) {
+        Point p[] = {{2,1}, {2,2}, {1,2}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 4;
+    }
+    if (blocked_pos.x == 0 && blocked_pos.y == 0) {
+        Point p[] = {{1,1}, {1,2}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 3;
+    }
+    if (blocked_pos.x == 0 && blocked_pos.y == 1) {
+        Point p[] = {{1,0}, {1,1}, {1,2}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 4;
+    }
+    if (blocked_pos.x == 1 && blocked_pos.y == 1) {
+        Point p[] = {{0,2}};
+        memcpy(out_path, p, sizeof(p)); return 1;
+    }
+    if (blocked_pos.x == 2 && blocked_pos.y == 1) {
+        Point p[] = {{1,2}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 2;
+    }
+    if (blocked_pos.x == 2 && blocked_pos.y == 2) {
+        Point p[] = {{1,1}, {0,1}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 3;
+    }
+    if (blocked_pos.x == 1 && blocked_pos.y == 2) {
+        Point p[] = {{2,1}, {1,1}, {0,1}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 4;
+    }
+    return 0;
+}
+
+// Walks forward along the line until a junction is hit.
+// Returns 1 if junction reached, or 2 if cylinder detected first.
+static uint8_t Walk_To_Next_Junction(Point target, uint8_t check_cylinder)
+{
+    // Step slightly forward first so we clear the junction we are currently standing on
+    Gait_Step_Forward();
+
+    while (1) {
+        Update_Sensors();
+
+        if (check_cylinder && Is_Cylinder_Detected()) {
+            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
+            return 2; // Cylinder detected ahead
+        }
+
+        if (Is_Junction_Detected()) {
+            printf("Junction detected: (%d, %d)\r\n", target.x, target.y);
+            return 1; // Reached next intersection
+        }
+
+        float err = Calculate_Line_Error();
+        Line_Follow_Step(err);
+    }
+}
+
+void Task1_Run(void)
+{
+    Point cur_pos = {2, -1}; // Start below (2,0)
+    Heading cur_dir = NORTH;
+    Point cylinder_pos = {-1, -1};
+    uint8_t ball_found = 0;
+
+    // --- PHASE 1: SEARCH ALONG YELLOW S-PATH ---
+    for (int i = 0; i < SEARCH_LEN; i++) {
+        Point target = search_path[i];
+
+        // Turn toward next waypoint (skip turn on very first entry from START to (2,0))
+        if (i > 0) {
+            Heading next_h = Get_Heading(cur_pos, target);
+            Turn_To_Heading(&cur_dir, next_h);
+        }
+
+        // Walk toward 'target' while watching for the cylinder
+        uint8_t result = Walk_To_Next_Junction(target, 1);
+
+        if (result == 2) {
+            // Cylinder is sitting at 'target'
+            cylinder_pos = target;
+            printf("Cylinder found at (%d, %d)\r\n", cylinder_pos.x, cylinder_pos.y);
+
+            // Grab ball and store color
+            //Grab_Ball_And_Store();
+            HAL_Delay(500);
+            ball_found = 1;
+
+            // --- PHASE 2: REVERSE BACK TO PREVIOUS JUNCTION (cur_pos) ---
+            Gait_Step_Backward(); // Step away from cylinder
+            while (1) {
+                Update_Sensors();
+                if (Is_Junction_Detected()) {
+                    break; // Back at cur_pos
+                }
+                Gait_Step_Backward();
+            }
+            break; // Exit search loop
+        }
+
+        // No cylinder here: update current position to the junction we just reached
+        cur_pos = target;
+        printf("Reached junction (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+    }
+
+    // --- PHASE 3: NAVIGATE AROUND CYLINDER TO (0,2) ---
+    if (ball_found) {
+        Point exit_path[6];
+        int exit_len = Load_Exit_Path(cylinder_pos, exit_path);
+
+        for (int i = 0; i < exit_len; i++) {
+            Heading next_h = Get_Heading(cur_pos, exit_path[i]);
+            Turn_To_Heading(&cur_dir, next_h);
+
+            Walk_To_Next_Junction(exit_path[i], 0); // Cylinder already grabbed, no need to check // Cylinder already grabbed, no need to check
+            cur_pos = exit_path[i];
+            printf("Exit step: (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+        }
+    }
+
+    // --- PHASE 4: AT (0,2), FACE NORTH AND EXIT TO END ---
+    Turn_To_Heading(&cur_dir, NORTH);
+    printf("Exiting Task 1 grid...\r\n");
+
+    // Continue following the exit guideline
+    while (1) {
+        Update_Sensors();
+        float err = Calculate_Line_Error();
+        Line_Follow_Step(err);
+    }
+}
+
+
+
+
 
 
 /* USER CODE END 4 */
