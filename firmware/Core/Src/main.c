@@ -1609,9 +1609,11 @@ bool Is_cylinder_detected(void)
 
     // Return true if object is within 10 cm (100 mm)
     if (dist <= 100) {
+        printf("cylinder detected!\r\n");
+
         return true;
     }
-
+     printf("dist: %.2f\r\n", dist);
     return false;
 }
 
