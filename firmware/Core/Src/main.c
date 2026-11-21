@@ -34,6 +34,7 @@
 #include <math.h>
 #include "ICM20602.h"
 #include <stdbool.h>
+#include "ssd1306.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -95,6 +96,7 @@ void Line_Follow_Step(float line_error);
 uint8_t Button_UpdateMulti(uint8_t idx);
 static const char* detectColorName(const TCS3472_Color* c);
 void I2C_Scan(I2C_HandleTypeDef *hi2c);
+void DISPLAY(char *First, char *Second);
 void Color_Sensor_Check();
 void Print_IR_Array(void);
 void Update_Sensors();
@@ -286,6 +288,10 @@ int main(void)
 
   ICM20602_ResetYaw();
   Sensors_Init();
+
+  SSD1306_Init(&hi2c2);
+
+  DISPLAY("TEAM", "AUTONIX");
 
   previousTime = HAL_GetTick();
 
