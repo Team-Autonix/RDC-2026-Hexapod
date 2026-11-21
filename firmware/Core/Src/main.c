@@ -107,6 +107,16 @@ static void Delay_With_Yaw(uint32_t ms);
 float Yaw_GetError(void);
 void Gait_Turn_Proportional_Yaw(float yaw_error);
 void Gait_Yaw_Step(void);
+static void Turn_Run(int16_t *pos1, int16_t *pos2, float angle_deg);
+void Gait_Turn_Left_90(void);
+void Gait_Turn_Right_90(void);
+#define YAW_STOP_TOL  1.0f
+static uint8_t Turn_Done(float start_err);
+static uint8_t Smooth_Move_Turn(int8_t *channels, int16_t *from_vals, int16_t *to_vals,
+                                int8_t count, int16_t steps, int32_t step_delay_ms, float start_err);
+static void Turn_Run(int16_t *pos1, int16_t *pos2, float angle_deg);
+/* USER CODE BEGIN PFP */
+
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -354,9 +364,25 @@ int main(void)
 
 
               if (i == 3) {
+<<<<<<< HEAD
             	  HAL_Delay(300);
             	  Task1_Run();
 
+=======
+            	  //Gait_Turn_Left_90();
+            	  //HAL_Delay(500);
+            	  Gait_Turn_Right_90();
+            	  HAL_Delay(500);
+            	  /*
+            	  while (1)
+            	  {
+            	      float yaw = Get_Yaw_Continuously();
+
+            	      printf("Yaw: %.2f\r\n", yaw);
+
+            	      HAL_Delay(5);
+              } */
+>>>>>>> f16391b95590831732b8580d3eb0884e9207a0f9
               }
           }
       }
@@ -1243,6 +1269,103 @@ static void Delay_With_Yaw(uint32_t ms)
         HAL_Delay(2);
     }
 }
+
+
+
+
+
+static uint8_t Turn_Done(float start_err)
+{
+    float e = Yaw_GetError();
+
+    if (e * start_err <= 0.0f) return 1;    // crossed zero
+    if (fabsf(e) <= YAW_STOP_TOL) return 1; // close enough
+    return 0;
+}
+
+// Same as Smooth_Move, but returns 1 if it stopped early
+static uint8_t Smooth_Move_Turn(int8_t *channels, int16_t *from_vals, int16_t *to_vals,
+                                int8_t count, int16_t steps, int32_t step_delay_ms, float start_err)
+{
+    for (int16_t i = 1; i <= steps; i++)
+    {
+        for (int8_t ch = 0; ch < count; ch++)
+        {
+            int32_t cur = (int32_t)from_vals[ch] +
+                          (((int32_t)to_vals[ch] - (int32_t)from_vals[ch]) * i) / steps;
+            PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)cur);
+            pwm_last[channels[ch]] = (int16_t)cur;
+        }
+        Delay_With_Yaw(step_delay_ms);
+
+        if (Turn_Done(start_err)) return 1;
+    }
+    return 0;
+}
+
+
+// Repeats the turn gait until the yaw has changed by angle_deg (+ = left, - = right)
+static void Turn_Run(int16_t *pos1, int16_t *pos2, float angle_deg)
+{
+    // fresh dt, then set the target relative to the current heading
+    previousTime = HAL_GetTick();
+    Get_Yaw_Continuously();
+    target_yaw = ICM20602_GetYaw() + YAW_DIR * angle_deg;
+
+    float start_err = Yaw_GetError();     // about +90 or -90
+
+    printf("START yaw=%.1f target=%.1f start_err=%.1f\r\n",
+           ICM20602_GetYaw(), target_yaw, start_err);
+
+    uint32_t t0 = HAL_GetTick();
+    int16_t start[6];
+
+    while (!Turn_Done(start_err))
+    {
+        if (HAL_GetTick() - t0 > 20000)   // safety timeout
+        {
+            printf("Turn timeout\r\n");
+            break;
+        }
+
+        for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+
+        // Phase 1: Tripod A in air swings, Tripod B pushes
+        if (Smooth_Move_Turn(swing_channels, start, pos1, 6, 70, 10, start_err))
+            break;                        // stopped early: legs already in rest state
+        Delay_With_Yaw(50);
+
+        // Weight transfer: A down, B up
+        Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+        Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+        Delay_With_Yaw(50);
+
+        // Phase 2: Tripod B in air swings, Tripod A pushes
+        uint8_t stopped = Smooth_Move_Turn(swing_channels, pos1, pos2, 6, 70, 10, start_err);
+        Delay_With_Yaw(50);
+
+        // Weight transfer back: B down, A up (always, even after an early stop)
+        Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+        Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+        Delay_With_Yaw(50);
+
+        if (stopped) break;
+    }
+
+    printf("END yaw=%.1f\r\n", ICM20602_GetYaw());
+    printf("Turn done. Err: %.1f\r\n", Yaw_GetError());
+}
+
+void Gait_Turn_Left_90(void)
+{
+    Turn_Run(turnL_pos1, turnL_pos2, 90.0f);
+}
+
+void Gait_Turn_Right_90(void)
+{
+    Turn_Run(turnR_pos1, turnR_pos2, -90.0f);
+}
+
 
 void Color_Sensor_Check(){
 	  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
