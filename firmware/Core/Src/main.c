@@ -46,6 +46,8 @@
 #define RX_BUFFER_SIZE 125
 #define DEBOUNCE_TIME 20
 
+
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -98,6 +100,11 @@ void Sensors_Init(void);
 float Get_Yaw_Continuously(void);
 void Get_the_ball(void);
 void Drop_the_ball(void);
+void Gait_Step_Forward_With_Yaw(void);
+static void Delay_With_Yaw(uint32_t ms);
+float Yaw_GetError(void);
+void Gait_Turn_Proportional_Yaw(float yaw_error);
+void Gait_Yaw_Step(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -107,6 +114,11 @@ void Drop_the_ball(void);
 #define TURN_GAIN         0.25f   // scale per unit of error (full turn at ~ deadband + 20)
 #define TURN_MIN_SCALE    0.40f   // smallest turn amplitude once outside the deadband
 #define TURN_DIR          -1       // flip to -1 if the robot turns the wrong way
+
+#define YAW_DEADBAND     6.0f    // |error| below this -> walk straight (degrees)
+#define YAW_TURN_GAIN    0.20f   // scale per degree beyond the deadband (full turn at ~deadband + 30°)
+#define YAW_TURN_MIN     0.30f   // smallest turn amplitude once outside the deadband
+#define YAW_DIR          1       // change to -1 if it turns the wrong way
 
 #define ICM_ADDR (0x69 << 1)
 
@@ -195,6 +207,12 @@ int16_t turnL_pos2[6];
 // Turn Right arrays
 int16_t turnR_pos1[6];
 int16_t turnR_pos2[6];
+
+
+#define MAX_STEER_TRIM 40
+
+float target_yaw = 0.0f;
+float YAW_KP = 5.0f;
 
 /* USER CODE END 0 */
 
@@ -344,7 +362,7 @@ int main(void)
 
             	      printf("Yaw: %.2f\r\n", yaw);
 
-            	      HAL_Delay(10);
+            	      HAL_Delay(5);
             	  }
               }
           }
@@ -389,6 +407,13 @@ int main(void)
               if (i == 0) {
             	  printf("Button 0 second pressed\r\n");
             	  HAL_Delay(1000);
+
+            	  target_yaw = ICM20602_GetYaw();
+            	  previousTime = HAL_GetTick();
+            	  while (1)
+            	  {
+            	      Gait_Yaw_Step();
+            	  }
 
             	  while(1){
             		    Update_Sensors();
@@ -755,7 +780,7 @@ void Smooth_Move(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t 
             PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)current_val);
             pwm_last[channels[ch]] = (int16_t)current_val;
         }
-        HAL_Delay(step_delay_ms);
+        Delay_With_Yaw(step_delay_ms);
     }
 }
 
@@ -1143,6 +1168,87 @@ void Gait_Step_Forward_With_Line(float line_error, float Kp)
     Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
     Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
     HAL_Delay(30);
+}
+
+float Yaw_GetError(void)
+{
+    float err = YAW_DIR * (target_yaw - ICM20602_GetYaw());
+
+    // wrap to -180..180
+    while (err > 180.0f)  err -= 360.0f;
+    while (err < -180.0f) err += 360.0f;
+
+    return err;
+}
+
+void Gait_Turn_Proportional_Yaw(float yaw_error)
+{
+    float mag = (yaw_error < 0) ? -yaw_error : yaw_error;
+
+    // Scale: bigger error -> bigger turn
+    float scale = (mag - YAW_DEADBAND) * YAW_TURN_GAIN;
+    if (scale < YAW_TURN_MIN) scale = YAW_TURN_MIN;
+    if (scale > 1.0f)         scale = 1.0f;
+
+    // error > 0 -> turn left, error < 0 -> turn right
+    int16_t *tpl1 = (yaw_error > 0) ? turnL_pos1 : turnR_pos1;
+    int16_t *tpl2 = (yaw_error > 0) ? turnL_pos2 : turnR_pos2;
+
+    int16_t p1[6], p2[6], start[6];
+    for (int8_t i = 0; i < 6; i++) {
+        p1[i]    = swing_neutral[i] + (int16_t)((float)(tpl1[i] - swing_neutral[i]) * scale);
+        p2[i]    = swing_neutral[i] + (int16_t)((float)(tpl2[i] - swing_neutral[i]) * scale);
+        start[i] = pwm_last[swing_channels[i]];
+    }
+
+    // Phase 1: Tripod A in air swings to p1, Tripod B pushes
+    Smooth_Move(swing_channels, start, p1, 6, 40, 10);
+    Delay_With_Yaw(30);
+
+    // Already straight again? Stop turning. Positions are saved in pwm_last[]
+    float e = Yaw_GetError();
+    if (e < 0) e = -e;
+    if (e <= YAW_DEADBAND) return;
+
+    // Weight transfer: A down, B up
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    Delay_With_Yaw(30);
+
+    // Phase 2: Tripod B in air swings to p2, Tripod A pushes
+    Smooth_Move(swing_channels, p1, p2, 6, 40, 10);
+    Delay_With_Yaw(30);
+
+    // Weight transfer: B down, A up
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    Delay_With_Yaw(30);
+}
+
+void Gait_Yaw_Step(void)
+{
+    float err = Yaw_GetError();
+    float mag = (err < 0) ? -err : err;
+
+    printf("Target: %.1f | Err: %.1f\r\n", target_yaw, err);
+
+    if (mag <= YAW_DEADBAND) {
+        Gait_Step_Forward();              // straight
+    } else {
+    	printf("correcting\r\n");
+        Gait_Turn_Proportional_Yaw(err);  // turn, then next call re-checks
+    }
+}
+
+static void Delay_With_Yaw(uint32_t ms)
+{
+    uint32_t t0 = HAL_GetTick();
+    while ((HAL_GetTick() - t0) < ms)
+    {
+        Get_Yaw_Continuously();
+        printf("Err: %.1f\r\n", Yaw_GetError());
+        HAL_Delay(2);
+    }
 }
 
 void Color_Sensor_Check(){
