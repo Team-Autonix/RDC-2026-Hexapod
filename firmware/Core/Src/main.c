@@ -2048,34 +2048,7 @@ void Task1_Run(void)
         Line_Follow_Step(err);
     }
 }
-/*
-void Task2_Run(void){
 
-	//turn front to wall and set the robot to the middle of the both walls and turn 90 back
-	while(1){
-		// first phase -> right wall only
-
-		float Right_Distance = tof 2 ;
-		float right_wall_setpoint = Right_Distance ;
-		while(1){  // condition to break out of this loop is when the right tof get much larger value
-
-			Right_Distance = tof 2 ;
-
-			float wall_error = Right_Distance - right_wall_setpoint ;
-
-		    if (wall_error <= WALL_DEADBAND) {
-		        Gait_Step_Forward();
-		    } else {
-		        Gait_Turn_Proportional(wall_error);
-		    }
-
-		}
-
-		return;  // exit the function after the first phase -> just to check
-
-	}
-
-} */
 
 /* USER CODE END 4 */
 
