@@ -374,38 +374,14 @@ int main(void)
                     }
                 }
 
-              /*if (i == 2) {
-                  printf("Button 2 pressed - distance mode ON\r\n");
-                  HAL_Delay(300);                       // debounce the entry press
-
-                  while (1) {
-                      // press button 2 again -> leave this mode
-                      if (Button_UpdateMulti(2)||Button_UpdateMulti(1)) {
-                          printf("Button 2 pressed - distance mode OFF\r\n");
-                          HAL_Delay(300);               // debounce the exit press
-                          break;
-                      }
-
-                      uint16_t dist = readRangeContinuousMillimeters(&tofStats) - 40;
-                      int len;
-
-                      if (timeoutOccurred()) {
-                          len = snprintf(btMsg, sizeof(btMsg), "Dist=TIMEOUT\r\n");
-                      } else {
-                          len = snprintf(btMsg, sizeof(btMsg), "Dist=%u mm\r\n", dist);
-                      }
-
-                      printf("%s", btMsg);                                    // serial terminal (USART2)
-                      HAL_UART_Transmit(&huart6, (uint8_t*)btMsg, len, 100);  // Bluetooth (USART6)
-
-                      HAL_Delay(100);
-
-                      
-                  }
-              }*/
 
 
               if (i == 3) {
+<<<<<<< HEAD
+            	  HAL_Delay(300);
+            	  Task1_Run();
+
+=======
             	  //Gait_Turn_Left_90();
             	  //HAL_Delay(500);
             	  //Gait_Turn_Right_90();
@@ -420,6 +396,7 @@ int main(void)
 
             	      HAL_Delay(5);
               } */
+>>>>>>> f16391b95590831732b8580d3eb0884e9207a0f9
               }
           }
       }
@@ -1637,6 +1614,195 @@ bool Is_cylinder_detected(void)
 
     return false;
 }
+
+extern void Gait_Turn_Left_90(void);
+extern void Gait_Turn_Right_90(void);
+extern uint8_t Is_Cylinder_Detected(void); // Returns 1 if cylinder is in front
+//extern void Grab_Ball_And_Store(void);     // Reads color, grabs & stores ball
+
+// Returns 1 when the IR bar crosses a junction (T or +)
+uint8_t Is_Junction_Detected(void)
+{
+    uint8_t active = 0;
+    for (int i = 0; i < 8; i++) {
+        // Using digital array (change to == 0 if your module is active-LOW)
+        if (sensor_digital[i] == 1) {
+            active++;
+        }
+    }
+    return (active >= 5);
+}
+
+
+typedef enum { NORTH = 0, EAST = 1, SOUTH = 2, WEST = 3 } Heading;
+typedef struct { int8_t x, y; } Point;
+
+// Yellow S-path from START -> (2,0) ... -> (0,2) -> END
+static const Point search_path[] = {
+    {2,0}, {1,0}, {0,0}, {0,1}, {1,1}, {2,1}, {2,2}, {1,2}, {0,2}
+};
+#define SEARCH_LEN 9
+
+// Returns the compass heading from 'a' to adjacent node 'b'
+static Heading Get_Heading(Point a, Point b)
+{
+    if (b.y > a.y) return NORTH;
+    if (b.y < a.y) return SOUTH;
+    if (b.x > a.x) return EAST;
+    return WEST;
+}
+
+// Turns the robot from cur_dir to target_dir using your 90-degree functions
+static void Turn_To_Heading(Heading *cur_dir, Heading target)
+{
+    int diff = (target - *cur_dir + 4) % 4;
+    if (diff == 1) {
+        Gait_Turn_Right_90();
+    } else if (diff == 3) {
+        Gait_Turn_Left_90();
+    } else if (diff == 2) {
+        Gait_Turn_Right_90();
+        Gait_Turn_Right_90();
+    }
+    *cur_dir = target;
+}
+
+// Loads the shortest clear path from cur_pos to (0,2) avoiding the cylinder at blocked_pos
+static int Load_Exit_Path(Point blocked_pos, Point *out_path)
+{
+    if (blocked_pos.x == 1 && blocked_pos.y == 0) {
+        Point p[] = {{2,1}, {2,2}, {1,2}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 4;
+    }
+    if (blocked_pos.x == 0 && blocked_pos.y == 0) {
+        Point p[] = {{1,1}, {1,2}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 3;
+    }
+    if (blocked_pos.x == 0 && blocked_pos.y == 1) {
+        Point p[] = {{1,0}, {1,1}, {1,2}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 4;
+    }
+    if (blocked_pos.x == 1 && blocked_pos.y == 1) {
+        Point p[] = {{0,2}};
+        memcpy(out_path, p, sizeof(p)); return 1;
+    }
+    if (blocked_pos.x == 2 && blocked_pos.y == 1) {
+        Point p[] = {{1,2}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 2;
+    }
+    if (blocked_pos.x == 2 && blocked_pos.y == 2) {
+        Point p[] = {{1,1}, {0,1}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 3;
+    }
+    if (blocked_pos.x == 1 && blocked_pos.y == 2) {
+        Point p[] = {{2,1}, {1,1}, {0,1}, {0,2}};
+        memcpy(out_path, p, sizeof(p)); return 4;
+    }
+    return 0;
+}
+
+// Walks forward along the line until a junction is hit.
+// Returns 1 if junction reached, or 2 if cylinder detected first.
+static uint8_t Walk_To_Next_Junction(Point target, uint8_t check_cylinder)
+{
+    // Step slightly forward first so we clear the junction we are currently standing on
+    Gait_Step_Forward();
+
+    while (1) {
+        Update_Sensors();
+
+        if (check_cylinder && Is_Cylinder_Detected()) {
+            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
+            return 2; // Cylinder detected ahead
+        }
+
+        if (Is_Junction_Detected()) {
+            printf("Junction detected: (%d, %d)\r\n", target.x, target.y);
+            return 1; // Reached next intersection
+        }
+
+        float err = Calculate_Line_Error();
+        Line_Follow_Step(err);
+    }
+}
+
+void Task1_Run(void)
+{
+    Point cur_pos = {2, -1}; // Start below (2,0)
+    Heading cur_dir = NORTH;
+    Point cylinder_pos = {-1, -1};
+    uint8_t ball_found = 0;
+
+    // --- PHASE 1: SEARCH ALONG YELLOW S-PATH ---
+    for (int i = 0; i < SEARCH_LEN; i++) {
+        Point target = search_path[i];
+
+        // Turn toward next waypoint (skip turn on very first entry from START to (2,0))
+        if (i > 0) {
+            Heading next_h = Get_Heading(cur_pos, target);
+            Turn_To_Heading(&cur_dir, next_h);
+        }
+
+        // Walk toward 'target' while watching for the cylinder
+        uint8_t result = Walk_To_Next_Junction(target, 1);
+
+        if (result == 2) {
+            // Cylinder is sitting at 'target'
+            cylinder_pos = target;
+            printf("Cylinder found at (%d, %d)\r\n", cylinder_pos.x, cylinder_pos.y);
+
+            // Grab ball and store color
+            //Grab_Ball_And_Store();
+            HAL_Delay(500);
+            ball_found = 1;
+
+            // --- PHASE 2: REVERSE BACK TO PREVIOUS JUNCTION (cur_pos) ---
+            Gait_Step_Backward(); // Step away from cylinder
+            while (1) {
+                Update_Sensors();
+                if (Is_Junction_Detected()) {
+                    break; // Back at cur_pos
+                }
+                Gait_Step_Backward();
+            }
+            break; // Exit search loop
+        }
+
+        // No cylinder here: update current position to the junction we just reached
+        cur_pos = target;
+        printf("Reached junction (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+    }
+
+    // --- PHASE 3: NAVIGATE AROUND CYLINDER TO (0,2) ---
+    if (ball_found) {
+        Point exit_path[6];
+        int exit_len = Load_Exit_Path(cylinder_pos, exit_path);
+
+        for (int i = 0; i < exit_len; i++) {
+            Heading next_h = Get_Heading(cur_pos, exit_path[i]);
+            Turn_To_Heading(&cur_dir, next_h);
+
+            Walk_To_Next_Junction(exit_path[i], 0); // Cylinder already grabbed, no need to check // Cylinder already grabbed, no need to check
+            cur_pos = exit_path[i];
+            printf("Exit step: (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+        }
+    }
+
+    // --- PHASE 4: AT (0,2), FACE NORTH AND EXIT TO END ---
+    Turn_To_Heading(&cur_dir, NORTH);
+    printf("Exiting Task 1 grid...\r\n");
+
+    // Continue following the exit guideline
+    while (1) {
+        Update_Sensors();
+        float err = Calculate_Line_Error();
+        Line_Follow_Step(err);
+    }
+}
+
+
+
+
 
 
 // External functions implemented elsewhere
