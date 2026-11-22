@@ -28,7 +28,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include "VL53L0X.h"
 #include "tcs3472.h"
 #include <math.h>
 #include "ICM20602.h"
@@ -87,7 +86,7 @@ typedef struct {
 } Button_t;
 
 TCS3472 tcs;
-statInfo_t_VL53L0X tofStats;
+//statInfo_t_VL53L0X tofStats;
 char msg[64];
 char btMsg[64];
 
@@ -104,7 +103,7 @@ static void MX_USART6_UART_Init(void);
 static void MX_I2C3_Init(void);
 /* USER CODE BEGIN PFP */
 void Check_Color_And_Turn(const char* target_color);
-bool Is_cylinder_detected(void);
+//bool Is_cylinder_detected(void);
 void Gait_Turn_Proportional(float line_error);
 void Line_Follow_Step(float line_error);
 uint8_t Button_UpdateMulti(uint8_t idx);
@@ -361,7 +360,7 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  setTimeout(500);
+  //setTimeout(500);
 
 
   Dev->I2cHandle = &hi2c1;
@@ -419,6 +418,25 @@ int main(void)
   uint8_t exit_idle_mode = 0;
 
 	Gait_Init_new();
+
+	 Dev->I2cDevAddr = 0x30;
+	 VL53L0X_StartMeasurement(Dev);
+
+	 while(1){
+		 VL53L0X_GetMeasurementDataReady(Dev, &isReady);
+		 if (isReady)
+		 {
+			  VL53L0X_GetRangingMeasurementData(Dev, &RangingData);
+			  VL53L0X_ClearInterruptMask(Dev, 0);
+			  if (RangingData.RangeStatus == 0){
+			   	 int16_t distance = RangingData.RangeMilliMeter;
+			   	printf("Distance: %d mm\r\n", distance);
+
+			  }
+
+		 }
+	 }
+
 
 
   while (!exit_idle_mode) {
@@ -515,22 +533,10 @@ int main(void)
       }
   }
 
-/*
- Dev->I2cDevAddr = 0x32;
- VL53L0X_StartMeasurement(Dev);
- VL53L0X_GetMeasurementDataReady(Dev, &isReady);
- if (isReady)
- {
-	  VL53L0X_GetRangingMeasurementData(Dev, &RangingData);
-	  VL53L0X_ClearInterruptMask(Dev, 0);
-	  if (RangingData.RangeStatus == 0){
-	   	  distance = RangingData.RangeMilliMeter;
 
-	  }
 
- }
 
-*/
+
 
   while (1)
   {
@@ -2005,14 +2011,7 @@ void Sensors_Init(void){
 	        HAL_Delay(60);
 	     }
 
-    // VL53L0X Distance Sensor Initialization (on hi2c1)
-	  setTimeout(500);
-	  if (!initVL53L0X(1, &hi2c1)) {
-	      printf("VL53L0X init FAILED!\r\n");
-	  } else {
-	      startContinuous(0);
-	      printf("VL53L0X ready!\r\n");
-	  }
+
 
 }
 
@@ -2032,15 +2031,16 @@ float Get_Yaw_Continuously(void)
  * @brief Checks if a cylinder/obstacle is within 10 cm (100 mm) of the VL53L0X sensor.
  * @return true if obstacle detected (<= 100 mm), false otherwise.
  */
+/*
 bool Is_cylinder_detected(void)
 {
-    int32_t raw_dist = (int32_t)readRangeContinuousMillimeters(&tofStats);
+    //int32_t raw_dist = (int32_t)readRangeContinuousMillimeters(&tofStats);
 
     if (timeoutOccurred()) {
         return false; // Ignore invalid timeout readings
     }
 
-    int32_t dist = raw_dist - 40;
+    //int32_t dist = raw_dist - 40;
     if (dist < 0) {
         dist = 0;
     }
@@ -2054,7 +2054,7 @@ bool Is_cylinder_detected(void)
      // printf("dist: %.2f\r\n", dist);
     return false;
 }
-
+*/
 extern void Gait_Turn_Left_90(void);
 extern void Gait_Turn_Right_90(void);
 extern uint8_t Is_Cylinder_Detected(void); // Returns 1 if cylinder is in front

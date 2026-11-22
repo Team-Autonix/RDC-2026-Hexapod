@@ -1,5 +1,4 @@
 "./Core/Src/ICM20602.o"
-"./Core/Src/VL53L0X.o"
 "./Core/Src/display.o"
 "./Core/Src/main.o"
 "./Core/Src/pca9685.o"
