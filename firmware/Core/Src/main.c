@@ -333,7 +333,7 @@ int main(void)
   I2C_Scan(&hi2c3);
 
   ICM20602_ResetYaw();
-  Sensors_Init();
+
 
   SSD1306_Init(&hi2c2);
 
@@ -420,6 +420,8 @@ int main(void)
 
   uint8_t exit_idle_mode = 0;
 
+  Sensors_Init();
+
 	Gait_Init_new();
 /*
 	 Dev->I2cDevAddr = 0x38;
@@ -458,15 +460,25 @@ int main(void)
 
               if (i == 1) {
 
-                   // printf("Button 1 pressed - Checking color...\r\n");
-                   // HAL_Delay(300); // debounce button press
+            	  Light_on_the_Front_Col();
 
-                    // Change "RED" to "GREEN" or "BLUE" depending on your target color
-                    //Check_Color_And_Turn("RED");
+            	  while(1){
+                      printf("Button 1 pressed - Checking color...\r\n");
+                      HAL_Delay(300); // debounce button press
 
+                      //Change "RED" to "GREEN" or "BLUE" depending on your target color
+                      Check_Color_And_Turn("RED");
+                      HAL_Delay(300);
+            	  }
+
+            	  /*
                     HAL_Delay(300); // prevent accidental double trigger
                  printf("Button 1 pressed - color mode ON\r\n");
-                  HAL_Delay(300);                       // debounce the entry press
+                  HAL_Delay(300);
+                  // debounce the entry press
+                  Light_on_the_Front_Col();
+
+
 
                   while (1) {
                       // press button 1 again -> leave this mode
@@ -476,6 +488,8 @@ int main(void)
                           break;
                       }
 
+
+
                       TCS3472_Color col;
                       if (TCS3472_readColor(&tcs, &col) == HAL_OK) {
                           printf("C=%u R=%u G=%u B=%u -> %s\r\n",
@@ -484,7 +498,7 @@ int main(void)
                           printf("read error\r\n");
                       }
                       HAL_Delay(200);
-                  }
+                  } */
               }
                 if (i == 2) {
                     printf("Button 2 pressed - distance mode ON\r\n");
@@ -2005,7 +2019,7 @@ void Sensors_Init(void){
 
 	// Color Sensor Initialization
 
-	  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c2, TCS34725_I2C_ADDRESS);
+	  HAL_StatusTypeDef st = TCS3472_setup(&tcs, &hi2c3, TCS34725_I2C_ADDRESS);
 	    printf("TCS setup: %d\r\n", (int)st);
 	    if (st == HAL_OK) {
 	        TCS3472_setIntegrationTime(&tcs, 0xEB);
