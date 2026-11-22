@@ -89,6 +89,7 @@ static void MX_USART2_UART_Init(void);
 static void MX_USART6_UART_Init(void);
 static void MX_I2C3_Init(void);
 /* USER CODE BEGIN PFP */
+void Check_Color_And_Turn(const char* target_color);
 bool Is_cylinder_detected(void);
 void Gait_Turn_Proportional(float line_error);
 void Line_Follow_Step(float line_error);
@@ -344,7 +345,15 @@ int main(void)
               }
 
               if (i == 1) {
-                  printf("Button 1 pressed - color mode ON\r\n");
+
+                    printf("Button 1 pressed - Checking color...\r\n");
+                    HAL_Delay(300); // debounce button press
+
+                    // Change "RED" to "GREEN" or "BLUE" depending on your target color
+                    Check_Color_And_Turn("RED");
+
+                    HAL_Delay(300); // prevent accidental double trigger
+                  /*printf("Button 1 pressed - color mode ON\r\n");
                   HAL_Delay(300);                       // debounce the entry press
 
                   while (1) {
@@ -363,7 +372,7 @@ int main(void)
                           printf("read error\r\n");
                       }
                       HAL_Delay(200);
-                  }
+                  }*/
               }
                 if (i == 2) {
                     printf("Button 2 pressed - distance mode ON\r\n");
@@ -2640,6 +2649,32 @@ void Error_Handler(void)
   {
   }
   /* USER CODE END Error_Handler_Debug */
+}
+
+/**
+ * @brief Reads the TCS3472 color sensor and turns 90 degrees left if it matches target_color.
+ * @param target_color: Predefined color string ("RED", "GREEN", or "BLUE")
+ */
+void Check_Color_And_Turn(const char* target_color)
+{
+    TCS3472_Color col;
+
+    if (TCS3472_readColor(&tcs, &col) == HAL_OK)
+    {
+        const char* detected = detectColorName(&col);
+        printf("Detected: %s | Target: %s\r\n", detected, target_color);
+
+        // Compare detected color with predefined target color
+        if (strcmp(detected, target_color) == 0)
+        {
+            printf("Color matched! Turning Left 90 degrees...\r\n");
+            Gait_Turn_Left_90();
+        }
+    }
+    else
+    {
+        printf("TCS3472 read error\r\n");
+    }
 }
 
 #ifdef  USE_FULL_ASSERT
