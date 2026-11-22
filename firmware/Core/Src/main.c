@@ -34,6 +34,8 @@
 #include "ICM20602.h"
 #include <stdbool.h>
 #include "ssd1306.h"
+#include "vl53l0x_api.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -66,6 +68,18 @@ UART_HandleTypeDef huart2;
 UART_HandleTypeDef huart6;
 
 /* USER CODE BEGIN PV */
+
+VL53L0X_RangingMeasurementData_t RangingData;
+uint8_t isReady = 0;
+VL53L0X_Dev_t  vl53l0x_c;
+VL53L0X_DEV Dev = &vl53l0x_c;
+
+uint8_t vhv_settings;        // Very High Voltage settings
+uint8_t phase_cal;           // Phase calibration data
+uint32_t refSpadCount;       // Number of Reference SPADs found
+uint8_t isApertureSpads;
+
+PCF8575_HandleTypeDef pcf;
 
 typedef struct {
     uint8_t state;       // 0 = idle, 1 = debounce, 2 = pressed
@@ -134,6 +148,30 @@ uint8_t Is_Cylinder_Detected(void)
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+
+void LidarInit() {
+	uint32_t refSpadCount;
+	uint8_t isApertureSpads;
+	uint8_t VhvSettings;
+	uint8_t PhaseCal;
+	VL53L0X_WaitDeviceBooted( Dev );
+	VL53L0X_DataInit( Dev );
+	VL53L0X_StaticInit( Dev );
+	VL53L0X_PerformRefCalibration(Dev, &VhvSettings, &PhaseCal);
+	VL53L0X_PerformRefSpadManagement(Dev, &refSpadCount, &isApertureSpads);
+	VL53L0X_SetDeviceMode(Dev, VL53L0X_DEVICEMODE_CONTINUOUS_TIMED_RANGING);
+
+	VL53L0X_SetLimitCheckEnable(Dev, VL53L0X_CHECKENABLE_SIGMA_FINAL_RANGE, 1);
+	VL53L0X_SetLimitCheckEnable(Dev, VL53L0X_CHECKENABLE_SIGNAL_RATE_FINAL_RANGE, 1);
+	VL53L0X_SetLimitCheckValue(Dev, VL53L0X_CHECKENABLE_SIGNAL_RATE_FINAL_RANGE, (FixPoint1616_t)(0.25*65536));
+	VL53L0X_SetLimitCheckValue(Dev, VL53L0X_CHECKENABLE_SIGMA_FINAL_RANGE, (FixPoint1616_t)(60*65536));
+	VL53L0X_SetMeasurementTimingBudgetMicroSeconds(Dev, 33000);
+	VL53L0X_SetInterMeasurementPeriodMilliSeconds(Dev, 33);
+	VL53L0X_SetVcselPulsePeriod(Dev, VL53L0X_VCSEL_PERIOD_PRE_RANGE, 18);
+	VL53L0X_SetVcselPulsePeriod(Dev, VL53L0X_VCSEL_PERIOD_FINAL_RANGE, 14);
+}
+
 
 #define LINE_DEADBAND     6.0f    // |error| below this -> walk straight
 #define TURN_GAIN         0.25f   // scale per unit of error (full turn at ~ deadband + 20)
@@ -325,6 +363,59 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   setTimeout(500);
 
+
+  Dev->I2cHandle = &hi2c1;
+  Dev->I2cDevAddr = 0x52;
+
+  pcf.hi2c = &hi2c1;
+  pcf.address = 0x27;  // A0–A2 pins = GND
+
+  PCF8575_Init(&pcf);
+  PCF8575_WriteAll(&pcf, 0x0000);
+  HAL_Delay(100);
+
+  Dev->I2cDevAddr = 0x52;
+
+
+        PCF8575_WriteAll(&pcf, 0x0001);
+        HAL_Delay(100);
+        LidarInit();
+        VL53L0X_SetDeviceAddress(Dev, 0x30);
+        HAL_Delay(100);
+
+        Dev->I2cDevAddr = 0x52;
+
+        PCF8575_WriteAll(&pcf, 0x0003);
+        HAL_Delay(100);
+        LidarInit();
+        VL53L0X_SetDeviceAddress(Dev, 0x32);
+        HAL_Delay(100);
+
+        Dev->I2cDevAddr = 0x52;
+
+        PCF8575_WriteAll(&pcf, 0x0007);
+        HAL_Delay(100);
+        LidarInit();
+        VL53L0X_SetDeviceAddress(Dev, 0x34);
+        HAL_Delay(100);
+
+        Dev->I2cDevAddr = 0x52;
+
+        PCF8575_WriteAll(&pcf, 0x000F);
+        HAL_Delay(100);
+        LidarInit();
+        VL53L0X_SetDeviceAddress(Dev, 0x36);
+        HAL_Delay(100);
+
+        Dev->I2cDevAddr = 0x52;
+
+                PCF8575_WriteAll(&pcf, 0x001F);
+                HAL_Delay(100);
+                LidarInit();
+                VL53L0X_SetDeviceAddress(Dev, 0x38);
+                HAL_Delay(100);
+
+
   uint8_t exit_idle_mode = 0;
 
 	Gait_Init_new();
@@ -424,6 +515,22 @@ int main(void)
       }
   }
 
+/*
+ Dev->I2cDevAddr = 0x32;
+ VL53L0X_StartMeasurement(Dev);
+ VL53L0X_GetMeasurementDataReady(Dev, &isReady);
+ if (isReady)
+ {
+	  VL53L0X_GetRangingMeasurementData(Dev, &RangingData);
+	  VL53L0X_ClearInterruptMask(Dev, 0);
+	  if (RangingData.RangeStatus == 0){
+	   	  distance = RangingData.RangeMilliMeter;
+
+	  }
+
+ }
+
+*/
 
   while (1)
   {
