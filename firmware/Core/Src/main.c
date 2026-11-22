@@ -2036,7 +2036,7 @@ bool Is_cylinder_detected(void)
     uint8_t ready = 0;
     VL53L0X_RangingMeasurementData_t data;
 
-    Dev->I2cDevAddr = 0x32;   // the sensor you want to read
+    Dev->I2cDevAddr = 0x30;   // the sensor you want to read
 
     VL53L0X_GetMeasurementDataReady(Dev, &ready);
     if (!ready) return false;
