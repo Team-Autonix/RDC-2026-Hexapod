@@ -18,7 +18,6 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
-
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 
@@ -174,6 +173,8 @@ uint32_t previousTime = 0;
 int32_t step_count = 0;
 int32_t target_step_count = 0;
 uint8_t break_phase = 1;
+
+static uint32_t last_ir_print = 0;
 
 char buffer[RX_BUFFER_SIZE];
 char final_buffer[RX_BUFFER_SIZE];
@@ -391,7 +392,7 @@ int main(void)
 
               if (i == 3) {
             	  HAL_Delay(300);
-            	  Task1_new_Run();
+            	  Task1_Run();
 
 
             	  //Gait_Turn_Left_90();
@@ -964,6 +965,17 @@ uint8_t Smooth_Move_with_detections(int8_t *channels,
             pwm_last[channels[ch]] = (int16_t)current_val;
         }
 
+        // Refresh IR data, then check for junction
+        Update_Sensors();
+
+                // Throttled debug print (every 200 ms)
+        if (HAL_GetTick() - last_ir_print >= 200)
+        {
+        	last_ir_print = HAL_GetTick();
+            Print_IR_Array();
+        }
+
+        //printf("is_Junction detected: \r\n");
         if (Is_Junction_Detected_Analog())
         {
             printf("Junction detected: \r\n");
@@ -2159,15 +2171,20 @@ static uint8_t Count_Active_Sensors(void)
 uint8_t Is_Junction_Detected_Analog(void)
 {
     static uint8_t count = 0;
+    uint8_t active = Count_Active_Sensors();
+    //printf("active=%d count=%d\r\n", active, count);
 
     if (Count_Active_Sensors() >= JUNCTION_MIN_ACTIVE) {
         if (count < 255) count++;
+        //printf("Junction detected not yet: \r\n");
     } else {
         count = 0;
     }
 
+
     if (count >= JUNCTION_CONFIRM) {
         count = 0;
+        //printf("Junction detected yes: \r\n");
         return 1;
     }
     return 0;
@@ -2245,106 +2262,199 @@ static int Load_Exit_Path(Point blocked_pos, Point *out_path)
 // Walks forward along the line until a junction is hit.
 // Returns 1 if junction reached, or 2 if cylinder detected first.
 */
-#define JUNCTION_CENTER_STEPS  2
-static uint8_t Walk_To_Next_Junction(Point target, uint8_t check_cylinder)
-{
-	printf("WALK to (%d,%d)\r\n", target.x, target.y);
-    // Step slightly forward first so we clear the junction we are currently standing on
-    Gait_Step_Forward();
+//#define JUNCTION_CENTER_STEPS  2
+//static uint8_t Walk_To_Next_Junction(Point target, uint8_t check_cylinder)
+//{
+//	printf("WALK to (%d,%d)\r\n", target.x, target.y);
+//    // Step slightly forward first so we clear the junction we are currently standing on
+//    Gait_Step_Forward();
+//
+//    while (1) {
+//        Update_Sensors();
+//        uint8_t act = Count_Active_Sensors();
+//                printf("act=%u | %u %u %u %u %u %u %u %u\r\n", act,
+//                       sensor_analog[0], sensor_analog[1], sensor_analog[2], sensor_analog[3],
+//                       sensor_analog[4], sensor_analog[5], sensor_analog[6], sensor_analog[7]);
+//
+//        if (check_cylinder && Is_Cylinder_Detected()) {
+//            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
+//            return 2; // Cylinder detected ahead
+//        }
+//
+//        if (Is_Junction_Detected_Analog()) {
+//            printf("Junction detected: (%d, %d)\r\n", target.x, target.y);
+//
+//            for (uint8_t s = 0; s < JUNCTION_CENTER_STEPS; s++) {
+//				Gait_Step_Forward();
+//			}
+//            return 1; // Reached next intersection
+//        }
+//
+//        float err = Calculate_Line_Error();
+//        Line_Follow_Step(err);
+//    }
+//}
 
-    while (1) {
-        Update_Sensors();
-        uint8_t act = Count_Active_Sensors();
-                printf("act=%u | %u %u %u %u %u %u %u %u\r\n", act,
-                       sensor_analog[0], sensor_analog[1], sensor_analog[2], sensor_analog[3],
-                       sensor_analog[4], sensor_analog[5], sensor_analog[6], sensor_analog[7]);
+//uint8_t Walk_To_Next_Junction_with_contineous_detections()
+//{
+//	printf("WALK start\r\n");
+//	uint8_t comming_to_junction = 1;
+//
+//	Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+//	Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+//
+//    while(comming_to_junction){
+//    	int16_t start[6];
+//    	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+//    	if(Smooth_Move_with_detections(swing_channels, start, swing_pos1, 6, 1, 10) == 1){
+//    		break_phase = 1;
+//    		break;
+//    	}
+//    	HAL_Delay(50);
+//    	Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+//    	HAL_Delay(50);
+//    	Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
+//    	HAL_Delay(50);
+//    	if(Smooth_Move_with_detections(swing_channels, swing_pos1, swing_pos2, 6, 1, 10) == 1){
+//    		break_phase = 2;
+//    	    break;
+//    	}
+//    	HAL_Delay(50);
+//    	Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+//    	HAL_Delay(50);
+//    	Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+//    	HAL_Delay(50);
+//
+//    }
+//    printf("junction_detected\r\n");
+//
+//    uint8_t passing_the_junction = 1;
+//    step_count = 0;
+//    target_step_count = 400;
+//    while(passing_the_junction){
+//        int16_t start[6];
+//
+//        if(break_phase == 1){
+//        	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+//        	        if(Smooth_Move_with_counting(swing_channels, start, swing_pos1, 6, 1, 10) == 1){
+//        	        	        break_phase = 1;
+//        	        			break;
+//        	        	}
+//
+//        	        	HAL_Delay(50);
+//        	        	Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+//        	        	HAL_Delay(50);
+//        	        	Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
+//        	        	HAL_Delay(50);
+//        	        	break_phase = 2;
+//
+//        }
+//        if(break_phase == 2){
+//        	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+//        	if(Smooth_Move_with_counting(swing_channels, start, swing_pos2, 6, 1, 10) == 1){
+//        		break_phase = 2;
+//        	     break;
+//        	}
+//        	HAL_Delay(50);
+//        	Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+//        	HAL_Delay(50);
+//        	Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+//        	HAL_Delay(50);
+//        	break_phase = 1;
+//        }
+//
+//    }
+//    printf("came to center\r\n");
+//
+//    int16_t start[6];
+//    for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+//    Smooth_Move_new(swing_channels, start, swing_neutral, 6, 1, 10);
+//    HAL_Delay(50);
+//    Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+//
+//    printf("came to neutral\r\n");
+//
+//    return 0;
+//
+//
+//}
+
+uint8_t Walk_To_Next_Junction_with_contineous_detections(Point target, uint8_t check_cylinder)
+{
+    printf("WALK start -> (%d, %d)\r\n", target.x, target.y);
+    uint8_t comming_to_junction = 1;
+
+    Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+    Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+
+    while (comming_to_junction) {
+        if (check_cylinder && Is_Cylinder_Detected()) {
+            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
+            return 2;
+        }
+
+        int16_t start[6];
+        for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+        if (Smooth_Move_with_detections(swing_channels, start, swing_pos1, 6, 1, 10) == 1) {
+            break_phase = 1;
+            break;
+        }
+        HAL_Delay(50);
+        Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+        HAL_Delay(50);
+        Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
+        HAL_Delay(50);
 
         if (check_cylinder && Is_Cylinder_Detected()) {
             printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
-            return 2; // Cylinder detected ahead
+            return 2;
         }
 
-        if (Is_Junction_Detected_Analog()) {
-            printf("Junction detected: (%d, %d)\r\n", target.x, target.y);
-
-            for (uint8_t s = 0; s < JUNCTION_CENTER_STEPS; s++) {
-				Gait_Step_Forward();
-			}
-            return 1; // Reached next intersection
+        if (Smooth_Move_with_detections(swing_channels, swing_pos1, swing_pos2, 6, 1, 10) == 1) {
+            break_phase = 2;
+            break;
         }
-
-        float err = Calculate_Line_Error();
-        Line_Follow_Step(err);
+        HAL_Delay(50);
+        Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+        HAL_Delay(50);
+        Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+        HAL_Delay(50);
     }
-}
+    printf("Junction detected: (%d, %d)\r\n", target.x, target.y);
 
-uint8_t Walk_To_Next_Junction_with_contineous_detections()
-{
-	printf("WALK start\r\n");
-	uint8_t comming_to_junction = 1;
-
-	Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
-	Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
-
-    while(comming_to_junction){
-    	int16_t start[6];
-    	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-    	if(Smooth_Move_with_detections(swing_channels, start, swing_pos1, 6, 1, 10) == 1){
-    		break_phase = 1;
-    		break;
-    	}
-    	HAL_Delay(50);
-    	Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
-    	HAL_Delay(50);
-    	Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
-    	HAL_Delay(50);
-    	if(Smooth_Move_with_detections(swing_channels, swing_pos1, swing_pos2, 6, 1, 10) == 1){
-    		break_phase = 2;
-    	    break;
-    	}
-    	HAL_Delay(50);
-    	Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
-    	HAL_Delay(50);
-    	Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
-    	HAL_Delay(50);
-
-    }
-    printf("junction_detected\r\n");
-
+    // Initialize counters ONCE before the centering loop
+    step_count = 0;
+    target_step_count = 400;
     uint8_t passing_the_junction = 1;
-    while(passing_the_junction){
+
+    while (passing_the_junction) {
         int16_t start[6];
-        step_count = 0;
-        target_step_count = 100;
-        if(break_phase == 1){
-        	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-        	        if(Smooth_Move_with_counting(swing_channels, start, swing_pos1, 6, 1, 10) == 1){
-        	        	        break_phase = 1;
-        	        			break;
-        	        	}
-
-        	        	HAL_Delay(50);
-        	        	Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
-        	        	HAL_Delay(50);
-        	        	Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
-        	        	HAL_Delay(50);
-        	        	break_phase = 2;
-
+        if (break_phase == 1) {
+            for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+            if (Smooth_Move_with_counting(swing_channels, start, swing_pos1, 6, 1, 10) == 1) {
+                break_phase = 1;
+                break;
+            }
+            HAL_Delay(50);
+            Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+            HAL_Delay(50);
+            Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
+            HAL_Delay(50);
+            break_phase = 2;
         }
-        if(break_phase == 2){
-        	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-        	if(Smooth_Move_with_counting(swing_channels, start, swing_pos2, 6, 1, 10) == 1){
-        		break_phase = 2;
-        	     break;
-        	}
-        	HAL_Delay(50);
-        	Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
-        	HAL_Delay(50);
-        	Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
-        	HAL_Delay(50);
-        	break_phase = 1;
+        if (break_phase == 2) {
+            for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+            if (Smooth_Move_with_counting(swing_channels, start, swing_pos2, 6, 1, 10) == 1) {
+                break_phase = 2;
+                break;
+            }
+            HAL_Delay(50);
+            Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+            HAL_Delay(50);
+            Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+            HAL_Delay(50);
+            break_phase = 1;
         }
-
     }
     printf("came to center\r\n");
 
@@ -2356,11 +2466,92 @@ uint8_t Walk_To_Next_Junction_with_contineous_detections()
 
     printf("came to neutral\r\n");
 
-    return 0;
-
-
+    return 1; // 1 = Reached junction
 }
 
+
+//void Task1_Run(void)
+//{
+//    Point cur_pos = {2, -1}; // Start below (2,0)
+//    Heading cur_dir = NORTH;
+//    Point cylinder_pos = {-1, -1};
+//    uint8_t ball_found = 0;
+//
+//    // --- PHASE 1: SEARCH ALONG YELLOW S-PATH ---
+//    for (int i = 0; i < SEARCH_LEN; i++) {
+//        Point target = search_path[i];
+//
+//        // Turn toward next waypoint (skip turn on very first entry from START to (2,0))
+//        if (i > 0) {
+//            Heading next_h = Get_Heading(cur_pos, target);
+//            Turn_To_Heading(&cur_dir, next_h);
+//            printf("target\r\n");
+//        }
+//
+//        // Walk toward 'target' while watching for the cylinder
+//        uint8_t result = Walk_To_Next_Junction(target, 1);
+//
+//        if (result == 2) {
+//            // Cylinder is sitting at 'target'
+//            cylinder_pos = target;
+//            printf("Cylinder found at (%d, %d)\r\n", cylinder_pos.x, cylinder_pos.y);
+//
+//            // Grab ball and store color
+//            //Grab_Ball_And_Store();
+//            HAL_Delay(500);
+//            ball_found = 1;
+//
+//            // --- PHASE 2: REVERSE BACK TO PREVIOUS JUNCTION (cur_pos) ---
+//            Gait_Step_Backward(); // Step away from cylinder
+//            while (1) {
+//                Update_Sensors();
+//                if (Is_Junction_Detected_Analog()) {
+//                    break; // Back at cur_pos
+//                }
+//                Gait_Step_Backward();
+//            }
+//            break; // Exit search loop
+//        }
+//
+//        // No cylinder here: update current position to the junction we just reached
+//        cur_pos = target;
+//        printf("Reached junction (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+//    }
+//
+//    // --- PHASE 3: NAVIGATE AROUND CYLINDER TO (0,2) ---
+//    if (ball_found) {
+//        Point exit_path[6];
+//        int exit_len = Load_Exit_Path(cylinder_pos, exit_path);
+//
+//        for (int i = 0; i < exit_len; i++) {
+//            Heading next_h = Get_Heading(cur_pos, exit_path[i]);
+//            Turn_To_Heading(&cur_dir, next_h);
+//
+//            Walk_To_Next_Junction(exit_path[i], 0); // Cylinder already grabbed, no need to check // Cylinder already grabbed, no need to check
+//            cur_pos = exit_path[i];
+//            printf("Exit step: (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+//        }
+//    }
+//
+//    // --- PHASE 4: AT (0,2), FACE NORTH AND EXIT TO END ---
+//    Turn_To_Heading(&cur_dir, NORTH);
+//    printf("Exiting Task 1 grid...\r\n");
+//
+//    // Continue following the exit guideline
+//    while (1) {
+//        Update_Sensors();
+//        float err = Calculate_Line_Error();
+//        Line_Follow_Step(err);
+//    }
+//}
+
+//void Task1_new_Run(void)
+//{
+//	Gait_Init_new();
+//	Walk_To_Next_Junction_with_contineous_detections();
+//
+//
+//}
 
 void Task1_Run(void)
 {
@@ -2377,35 +2568,32 @@ void Task1_Run(void)
         if (i > 0) {
             Heading next_h = Get_Heading(cur_pos, target);
             Turn_To_Heading(&cur_dir, next_h);
-            printf("target\r\n");
+            printf("Turned toward (%d, %d)\r\n", target.x, target.y);
         }
 
-        // Walk toward 'target' while watching for the cylinder
-        uint8_t result = Walk_To_Next_Junction(target, 1);
+        // Walk toward 'target' using continuous detection
+        uint8_t result = Walk_To_Next_Junction_with_contineous_detections(target, 1);
 
         if (result == 2) {
-            // Cylinder is sitting at 'target'
             cylinder_pos = target;
             printf("Cylinder found at (%d, %d)\r\n", cylinder_pos.x, cylinder_pos.y);
 
-            // Grab ball and store color
-            //Grab_Ball_And_Store();
             HAL_Delay(500);
             ball_found = 1;
 
             // --- PHASE 2: REVERSE BACK TO PREVIOUS JUNCTION (cur_pos) ---
-            Gait_Step_Backward(); // Step away from cylinder
+            Gait_Step_Backward();
             while (1) {
                 Update_Sensors();
                 if (Is_Junction_Detected_Analog()) {
-                    break; // Back at cur_pos
+                    printf("Junction detected (reverse): (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+                    break;
                 }
                 Gait_Step_Backward();
             }
-            break; // Exit search loop
+            break;
         }
 
-        // No cylinder here: update current position to the junction we just reached
         cur_pos = target;
         printf("Reached junction (%d, %d)\r\n", cur_pos.x, cur_pos.y);
     }
@@ -2419,7 +2607,7 @@ void Task1_Run(void)
             Heading next_h = Get_Heading(cur_pos, exit_path[i]);
             Turn_To_Heading(&cur_dir, next_h);
 
-            Walk_To_Next_Junction(exit_path[i], 0); // Cylinder already grabbed, no need to check // Cylinder already grabbed, no need to check
+            Walk_To_Next_Junction_with_contineous_detections(exit_path[i], 0);
             cur_pos = exit_path[i];
             printf("Exit step: (%d, %d)\r\n", cur_pos.x, cur_pos.y);
         }
@@ -2429,19 +2617,11 @@ void Task1_Run(void)
     Turn_To_Heading(&cur_dir, NORTH);
     printf("Exiting Task 1 grid...\r\n");
 
-    // Continue following the exit guideline
     while (1) {
         Update_Sensors();
         float err = Calculate_Line_Error();
         Line_Follow_Step(err);
     }
-}
-
-void Task1_new_Run(void)
-{
-	Gait_Init_new();
-	Walk_To_Next_Junction_with_contineous_detections();
-
 }
 
 
