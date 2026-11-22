@@ -376,7 +376,7 @@ int main(void)
   Dev->I2cDevAddr = 0x52;
 
 
-        PCF8575_WriteAll(&pcf, 0x0001);
+        PCF8575_WriteAll(&pcf, 0x0002);
         HAL_Delay(100);
         LidarInit();
         VL53L0X_SetDeviceAddress(Dev, 0x30);
@@ -384,7 +384,7 @@ int main(void)
 
         Dev->I2cDevAddr = 0x52;
 
-        PCF8575_WriteAll(&pcf, 0x0003);
+        PCF8575_WriteAll(&pcf, 0x0006);
         HAL_Delay(100);
         LidarInit();
         VL53L0X_SetDeviceAddress(Dev, 0x32);
@@ -392,7 +392,7 @@ int main(void)
 
         Dev->I2cDevAddr = 0x52;
 
-        PCF8575_WriteAll(&pcf, 0x0007);
+        PCF8575_WriteAll(&pcf, 0x000E);
         HAL_Delay(100);
         LidarInit();
         VL53L0X_SetDeviceAddress(Dev, 0x34);
@@ -400,7 +400,7 @@ int main(void)
 
         Dev->I2cDevAddr = 0x52;
 
-        PCF8575_WriteAll(&pcf, 0x000F);
+        PCF8575_WriteAll(&pcf, 0x001E);
         HAL_Delay(100);
         LidarInit();
         VL53L0X_SetDeviceAddress(Dev, 0x36);
@@ -408,7 +408,7 @@ int main(void)
 
         Dev->I2cDevAddr = 0x52;
 
-                PCF8575_WriteAll(&pcf, 0x001F);
+                PCF8575_WriteAll(&pcf, 0x003E);
                 HAL_Delay(100);
                 LidarInit();
                 VL53L0X_SetDeviceAddress(Dev, 0x38);
