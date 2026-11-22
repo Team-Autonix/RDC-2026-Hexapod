@@ -171,6 +171,10 @@ uint8_t final_buffer_index = 0;
 
 uint32_t previousTime = 0;
 
+int32_t step_count = 0;
+int32_t target_step_count = 0;
+uint8_t break_phase = 1;
+
 char buffer[RX_BUFFER_SIZE];
 char final_buffer[RX_BUFFER_SIZE];
 char final_buffer_analog[RX_BUFFER_SIZE];
@@ -820,6 +824,47 @@ void Smooth_Move(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t 
         }
         Delay_With_Yaw(step_delay_ms);
     }
+}
+
+uint8_t Smooth_Move_with_detections(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t count, int16_t steps, int32_t step_delay_ms)
+{
+    for (int16_t i = 1; i <= steps; i++)
+    {
+        for (int8_t ch = 0; ch < count; ch++)
+        {
+            int32_t current_val = (int32_t)from_vals[ch] + (((int32_t)to_vals[ch] - (int32_t)from_vals[ch]) * i) / steps;
+            PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)current_val);
+            pwm_last[channels[ch]] = (int16_t)current_val;
+        }
+        if (Is_Junction_Detected_Analog()) {
+            printf("Junction detected: \r\n");
+            return 1;
+        }
+        Delay_With_Yaw(step_delay_ms);
+
+    }
+    return 0;
+}
+
+uint8_t Smooth_Move_with_counting(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t count, int16_t steps, int32_t step_delay_ms)
+{
+    for (int16_t i = 1; i <= steps; i++)
+    {
+        for (int8_t ch = 0; ch < count; ch++)
+        {
+            int32_t current_val = (int32_t)from_vals[ch] + (((int32_t)to_vals[ch] - (int32_t)from_vals[ch]) * i) / steps;
+            PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)current_val);
+            pwm_last[channels[ch]] = (int16_t)current_val;
+        }
+        if (step_count > target_step_count) {
+            printf("count satisfied:\r\n");
+            return 1;
+        }
+        Delay_With_Yaw(step_delay_ms);
+        step_count ++;
+
+    }
+    return 0;
 }
 
 void Gait_Init(void)
@@ -1971,6 +2016,69 @@ static uint8_t Walk_To_Next_Junction(Point target, uint8_t check_cylinder)
         float err = Calculate_Line_Error();
         Line_Follow_Step(err);
     }
+}
+
+static uint8_t Walk_To_Next_Junction_with_contineous_detections(Point target, uint8_t check_cylinder)
+{
+	printf("WALK to (%d,%d)\r\n", target.x, target.y);
+	uint8_t comming_to_junction = 1;
+    while(comming_to_junction){
+    	int16_t start[6];
+    	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+    	if(Smooth_Move_with_detections(swing_channels, start, swing_pos1, 6, 70, 10) == 1){
+    		break_phase = 1;
+    		break;
+    	}
+    	HAL_Delay(50);
+    	Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 5);
+    	Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 5);
+    	HAL_Delay(50);
+    	if(Smooth_Move_with_detections(swing_channels, swing_pos1, swing_pos2, 6, 70, 10) == 1){
+    		break_phase = 2;
+    	     break;
+    	}
+    	HAL_Delay(50);
+    	Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 5);
+    	Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 5);
+    	HAL_Delay(50);
+
+    }
+
+    uint8_t passing_the_junction = 1;
+    while(passing_the_junction){
+        int16_t start[6];
+        step_count = 0;
+        target_step_count = 2000;
+        if(break_phase == 1){
+        	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+        	        if(Smooth_Move_with_counting(swing_channels, start, swing_pos1, 6, 70, 10) == 1){
+        	        	        break_phase = 1;
+        	        			break;
+        	        	}
+
+        	        	HAL_Delay(50);
+        	        	Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 5);
+        	        	Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 5);
+        	        	HAL_Delay(50);
+        	        	break_phase = 2;
+
+        }
+        if(break_phase == 2){
+        	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+        	if(Smooth_Move_with_counting(swing_channels, start, swing_pos2, 6, 70, 10) == 1){
+        		break_phase = 2;
+        	     break;
+        	}
+        	HAL_Delay(50);
+        	Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 5);
+        	Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 5);
+        	HAL_Delay(50);
+        	break_phase = 1;
+        }
+
+    }
+
+
 }
 
 
