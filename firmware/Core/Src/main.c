@@ -2077,6 +2077,7 @@ static uint8_t Walk_To_Next_Junction_with_contineous_detections(Point target, ui
         }
 
     }
+    return 0;
 
 
 }
