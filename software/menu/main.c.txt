@@ -1,0 +1,2383 @@
+/* USER CODE BEGIN Header */
+/**
+  ******************************************************************************
+  * @file           : main.c
+  * @brief          : Main program body
+  ******************************************************************************
+  * @attention
+  *
+  * Copyright (c) 2026 STMicroelectronics.
+  * All rights reserved.
+  *
+  * This software is licensed under terms that can be found in the LICENSE file
+  * in the root directory of this software component.
+  * If no LICENSE file comes with this software, it is provided AS-IS.
+  *
+  ******************************************************************************
+  */
+/* USER CODE END Header */
+/* Includes ------------------------------------------------------------------*/
+#include "main.h"
+
+/* Private includes ----------------------------------------------------------*/
+/* USER CODE BEGIN Includes */
+
+#include "uart_transmit.h"
+#include "ssd1306.h"
+
+#include "search_run.h"
+
+
+/* USER CODE END Includes */
+
+/* Private typedef -----------------------------------------------------------*/
+/* USER CODE BEGIN PTD */
+
+/* USER CODE END PTD */
+
+/* Private define ------------------------------------------------------------*/
+/* USER CODE BEGIN PD */
+/* USER CODE END PD */
+
+/* Private macro -------------------------------------------------------------*/
+/* USER CODE BEGIN PM */
+
+/* USER CODE END PM */
+
+/* Private variables ---------------------------------------------------------*/
+ ADC_HandleTypeDef hadc1;
+DMA_HandleTypeDef hdma_adc1;
+
+I2C_HandleTypeDef hi2c1;
+
+SPI_HandleTypeDef hspi2;
+
+TIM_HandleTypeDef htim1;
+TIM_HandleTypeDef htim2;
+TIM_HandleTypeDef htim3;
+
+UART_HandleTypeDef huart1;
+
+/* USER CODE BEGIN PV */
+
+#define MAZE_SIZE 16
+#define DEBOUNCE_TIME 20
+
+typedef enum {UP, RIGHT, DOWN, LEFT} Direction;
+
+// Wall info for a cell
+typedef struct {
+    uint8_t up;
+    uint8_t right;
+    uint8_t down;
+    uint8_t left;
+} CellWalls;
+
+// Each cell in the maze
+typedef struct {
+    uint8_t distance;   // Flood fill value
+    uint8_t visited;
+    CellWalls walls;
+} Cell;
+
+Cell maze[MAZE_SIZE][MAZE_SIZE];  // Maze map
+Cell solidmaze[MAZE_SIZE][MAZE_SIZE];
+uint8_t robot_x, robot_y;         // Robot current position
+Direction robot_dir, next_dir;
+uint8_t search_running = 1;
+uint8_t fast_running = 1;
+uint8_t continue_flag = 1;
+
+
+typedef struct {
+    uint8_t cells_passed;
+    CellWalls last_cell_walls;
+} GoResult;
+
+
+typedef struct {
+    uint8_t state;       // 0 = idle, 1 = debounce, 2 = pressed
+    uint32_t lastTick;
+} Button_t;
+
+
+uint16_t adc_buffer[6];
+int8_t index_1 = 0;
+
+Button_t buttons[4] = {0};
+
+GPIO_TypeDef* BUTTON_PORT[4] = {GPIOB, GPIOB, GPIOC, GPIOC};
+uint16_t BUTTON_PIN[4] = {GPIO_PIN_11, GPIO_PIN_10, GPIO_PIN_15, GPIO_PIN_14};
+
+uint8_t Right_barrier_available = 1;
+  uint8_t Left_barrier_available = 1;
+  uint8_t Front_barrier_available = 0;
+
+volatile uint8_t continue_flag_1 = 1;
+volatile uint8_t continue_flag_2 = 0;
+
+
+/* USER CODE END PV */
+
+/* Private function prototypes -----------------------------------------------*/
+void SystemClock_Config(void);
+static void MX_GPIO_Init(void);
+static void MX_DMA_Init(void);
+static void MX_ADC1_Init(void);
+static void MX_TIM1_Init(void);
+static void MX_TIM2_Init(void);
+static void MX_TIM3_Init(void);
+static void MX_USART1_UART_Init(void);
+static void MX_I2C1_Init(void);
+static void MX_SPI2_Init(void);
+/* USER CODE BEGIN PFP */
+
+void UpdateWalls(uint8_t x, uint8_t y, CellWalls walls);
+Direction ChooseNextDirection(void);
+void UpdateFloodValues_2x2Goal(void);
+void UpdateFloodValues(uint8_t goal_x, uint8_t goal_y);
+void TurnRobot(Direction target_dir);
+void InitMaze(void);
+uint8_t Button_UpdateMulti(uint8_t idx);
+void CopyMaze(Cell dest[MAZE_SIZE][MAZE_SIZE],
+              Cell src[MAZE_SIZE][MAZE_SIZE]);
+void updateFloodFillFastRun(void);
+void OLED_Countdown(void);
+
+
+
+
+
+
+
+
+
+/* USER CODE END PFP */
+
+/* Private user code ---------------------------------------------------------*/
+/* USER CODE BEGIN 0 */
+
+/* USER CODE END 0 */
+
+/**
+  * @brief  The application entry point.
+  * @retval int
+  */
+int main(void)
+{
+  /* USER CODE BEGIN 1 */
+
+  /* USER CODE END 1 */
+
+  /* MCU Configuration--------------------------------------------------------*/
+
+  /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
+  HAL_Init();
+
+  /* USER CODE BEGIN Init */
+
+  /* USER CODE END Init */
+
+  /* Configure the system clock */
+  SystemClock_Config();
+
+  /* USER CODE BEGIN SysInit */
+
+  /* USER CODE END SysInit */
+
+  /* Initialize all configured peripherals */
+  MX_GPIO_Init();
+  MX_DMA_Init();
+  MX_ADC1_Init();
+  MX_TIM1_Init();
+  MX_TIM2_Init();
+  MX_TIM3_Init();
+  MX_USART1_UART_Init();
+  MX_I2C1_Init();
+  MX_SPI2_Init();
+  /* USER CODE BEGIN 2 */
+
+
+
+
+
+  HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
+  HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_3);
+  __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, 0);
+  __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, 0);
+
+  HAL_TIM_Encoder_Start(&htim2, TIM_CHANNEL_ALL);
+  HAL_TIM_Encoder_Start(&htim3, TIM_CHANNEL_ALL);
+
+
+  HAL_ADC_Start_DMA(&hadc1, (uint32_t*)adc_buffer, 6);
+
+  SSD1306_Init(&hi2c1);
+
+
+
+  /* USER CODE END 2 */
+
+  /* Infinite loop */
+  /* USER CODE BEGIN WHILE */
+  int base_speed = 40;
+
+
+  uint8_t units;
+
+  uint8_t previous_Right_barrier_available;
+  uint8_t previous_Left_barrier_available;
+
+  uint8_t first = 1;
+
+  robot_x = 0;
+  robot_y = 0;
+  robot_dir = RIGHT;
+
+  InitMaze();
+
+
+  SSD1306_Clear();
+
+  SSD1306_SetCursor(0, 0);      // page 0
+  SSD1306_WriteString_12x16("TEAM");
+
+  SSD1306_SetCursor(0, 2);      // page 0
+  SSD1306_WriteString_12x16("ZENTRIX");
+
+  SSD1306_UpdateScreen();
+
+
+
+
+
+  uint8_t searching_mode = 1;
+  uint8_t not_start_search = 1;
+  uint8_t not_start_run = 1;
+  uint8_t mode = 0;
+  while(1){
+
+  for (uint8_t i = 0; i < 4; i++)
+  {
+	    if (Button_UpdateMulti(i))
+	    {
+	              // handle each button separately
+	         if (i == 1) mode = 1;
+	         if (i == 0) mode = 2;
+
+	    }
+  }
+
+  if (mode == 1){
+	  SSD1306_Clear();
+
+	  SSD1306_SetCursor(0, 2);      // page 0
+	  SSD1306_WriteString_12x16("SEARCH");
+
+	  SSD1306_SetCursor(0, 4);      // page 0
+	  SSD1306_WriteString_12x16("RUN");
+
+	  SSD1306_UpdateScreen();
+
+	  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_RESET);
+	  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_RESET);
+	  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_RESET);
+	  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_RESET);
+
+	  search_running = 1;
+      not_start_search = 1;
+
+	  while(not_start_search == 1){
+		  for (uint8_t i = 0; i < 4; i++)
+		    {
+		  	    if (Button_UpdateMulti(i))
+		  	    {
+		  	              // handle each button separately
+		  	         if (i == 2) not_start_search = 0;
+		  	         if (i == 0)
+		  	         {
+		  	        	search_running = 0;
+		  	        	mode = 2;
+		  	        	not_start_search = 0;
+
+		  	         }
+
+		  	    }
+		   }
+	  }
+	  if (search_running == 1){
+
+	  //SSD1306_Clear();
+	  OLED_Countdown();
+
+	  SSD1306_SetCursor(0, 2);      // page 0
+	  SSD1306_WriteString_12x16("SERCHING");
+
+	  SSD1306_SetCursor(0, 4);      // page 0
+	  SSD1306_WriteString_12x16("ROUND");
+
+	  SSD1306_UpdateScreen();
+
+
+
+	  //HAL_Delay(2000);
+	  }
+
+	  	  first = 1;
+	  	continue_flag = 1;
+	  	Right_barrier_available = 1;
+	  	Left_barrier_available = 1;
+	  	robot_x = 0;
+	  	robot_y = 0;
+	  	CopyMaze(maze, solidmaze);
+  while(search_running == 1){
+	  previous_Right_barrier_available = Right_barrier_available;
+	  previous_Left_barrier_available = Left_barrier_available;
+	  go_straight(previous_Right_barrier_available,
+	       previous_Left_barrier_available,
+	  	   &Right_barrier_available,
+	  	   &Left_barrier_available,
+	  	   &Front_barrier_available,
+	  	   &units);
+	  if (first == 1) {
+           if (Right_barrier_available == 1){
+	          	CellWalls walls_of_first_cell = {1, 0, 1, 1}; //{UP, RIGHT, DOWN, LEFT}
+	          	UpdateWalls(0, 0, walls_of_first_cell);
+	          	robot_dir = RIGHT;
+	        }
+	        else if (Left_barrier_available == 1){
+	          	CellWalls walls_of_first_cell = {0, 1, 1, 1}; //{UP, RIGHT, DOWN, LEFT}
+	          	UpdateWalls(0, 0, walls_of_first_cell);
+	          	robot_dir = UP;
+	  	    }
+           maze[0][0].visited = 1;
+	        first = 0;
+	  }
+
+	  CellWalls horizontal_walls = {1, 0, 1, 0}; //{UP, RIGHT, DOWN, LEFT}
+	  CellWalls vertical_walls = {0, 1, 0, 1};  // {UP, RIGHT, DOWN, LEFT}
+	  CellWalls present_cell;
+
+	  if (robot_dir == UP){
+	      for (int i = 1; i < units; i++){
+	      	   UpdateWalls(robot_x, robot_y+i, vertical_walls);
+	      	   maze[robot_x][robot_y+i].visited = 1;
+	      }
+	      robot_y = robot_y + units;
+	      present_cell.up = Front_barrier_available;
+	      present_cell.down = 0;
+	      present_cell.right = Right_barrier_available;
+	      present_cell.left = Left_barrier_available;
+	  }
+	  else if (robot_dir == DOWN){
+	      for (int i = 1; i < units; i++){
+	            UpdateWalls(robot_x, robot_y-i, vertical_walls);
+	            maze[robot_x][robot_y-i].visited = 1;
+	      }
+	      robot_y = robot_y - units;
+	      present_cell.up = 0;
+	      present_cell.down = Front_barrier_available;
+	      present_cell.right = Left_barrier_available;
+	      present_cell.left = Right_barrier_available;
+	  }
+	  else if (robot_dir == RIGHT){
+	      for (int i = 1; i < units; i++){
+	             UpdateWalls(robot_x+i, robot_y, horizontal_walls);
+	             maze[robot_x+i][robot_y].visited = 1;
+	      }
+	      robot_x = robot_x + units;
+	      present_cell.up = Left_barrier_available;
+	      present_cell.down = Right_barrier_available;
+	      present_cell.right = Front_barrier_available;
+	      present_cell.left = 0;
+	  }
+	  else if (robot_dir == LEFT){
+	      for (int i = 1; i < units; i++){
+	            UpdateWalls(robot_x-i, robot_y, horizontal_walls);
+	            maze[robot_x-i][robot_y].visited = 1;
+	      }
+	      robot_x = robot_x - units;
+	            present_cell.up = Right_barrier_available;
+	            present_cell.down = Left_barrier_available;
+	            present_cell.right = 0;
+	            present_cell.left = Front_barrier_available;
+	  }
+	  UART_SendString(&huart1, "X_pos ", 0);
+	  UART_SendNumber(&huart1, robot_x, 0);
+	  UART_SendString(&huart1, "Y_pos ", 0);
+	  UART_SendNumber(&huart1, robot_y, 1);
+
+	  UpdateWalls(robot_x, robot_y, present_cell);
+	  maze[robot_x][robot_y].visited = 1;
+
+	  if (((robot_x == 7) || (robot_x == 8)) && ((robot_y == 7) || (robot_y == 8))){
+		  CopyMaze(solidmaze, maze);
+		  searching_mode = 2;
+	  }
+	  if ((robot_x == 0) && (robot_y == 0) ){
+		  CopyMaze(solidmaze, maze);
+	  	  searching_mode = 1;
+	  }
+
+
+
+
+	  if (searching_mode == 1){
+	       UpdateFloodValues_2x2Goal();
+	  }
+	  else if (searching_mode == 2){
+		  UpdateFloodValues(0, 0);
+	  }
+	  next_dir = ChooseNextDirection();
+
+	  TurnRobot(next_dir);
+	  robot_dir = next_dir;
+
+  }
+
+  }
+  if (mode == 2){
+	  SSD1306_Clear();
+
+	  	  SSD1306_SetCursor(0, 2);      // page 0
+	  	  SSD1306_WriteString_12x16("FAST");
+
+	  	  SSD1306_SetCursor(0, 4);      // page 0
+	  	  SSD1306_WriteString_12x16("RUN");
+
+	  	  SSD1306_UpdateScreen();
+
+	  	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_RESET);
+	  	    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_RESET);
+	  	    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_RESET);
+	  	    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_RESET);
+
+	  	  not_start_run = 1;
+	  	  fast_running = 1;
+	  	  while(not_start_run == 1){
+	  		  for (uint8_t i = 0; i < 4; i++)
+	  		    {
+	  		  	    if (Button_UpdateMulti(i))
+	  		  	    {
+	  		  	              // handle each button separately
+	  		  	         if (i == 2) not_start_run = 0;
+	  		  	         if (i == 1)
+	  		  	     		  	         {
+	  		  	     		  	        	fast_running = 0;
+	  		  	     		  	        	mode = 1;
+	  		  	     		  	            not_start_run = 0;
+	  		  	     		  	         }
+	  		  	    }
+	  		    }
+	  	  }
+	  	  if (fast_running == 1){
+	  	      //SSD1306_Clear();
+	  		  OLED_Countdown();
+
+
+	  		  SSD1306_SetCursor(0, 2);      // page 0
+	  		  SSD1306_WriteString_12x16("RUNNING");
+
+	  		  SSD1306_SetCursor(0, 4);      // page 0
+	  		  SSD1306_WriteString_12x16("FAST RUN");
+
+	  		  SSD1306_UpdateScreen();
+
+	  		  //HAL_Delay(2000);
+	  	  }
+
+	    first = 1;
+	    continue_flag = 1;
+	    Right_barrier_available = 1;
+	    Left_barrier_available = 1;
+	    robot_x = 0;
+	    robot_y = 0;
+	    CopyMaze(maze, solidmaze);
+	    maze[7][7].visited = 1;
+	    maze[7][8].visited = 1;
+	    maze[8][7].visited = 1;
+	    maze[8][8].visited = 1;
+	    updateFloodFillFastRun();
+	  	while(fast_running == 1){
+	  		previous_Right_barrier_available = Right_barrier_available;
+	  		previous_Left_barrier_available = Left_barrier_available;
+	  		go_straight_no_stop(previous_Right_barrier_available,
+	  			    previous_Left_barrier_available,
+	  			  	&Right_barrier_available,
+	  			  	&Left_barrier_available,
+	  			  	&Front_barrier_available,
+	  			  	&units);
+	  		if (first == 1) {
+	  		           if (Right_barrier_available == 1){
+	  			          	robot_dir = RIGHT;
+	  			        }
+	  			        else if (Left_barrier_available == 1){
+	  			          	robot_dir = UP;
+	  			  	    }
+	  			        first = 0;
+	  			  }
+	  		if (robot_dir == UP){
+
+	  			      robot_y = robot_y + units;
+
+	  			  }
+	  			  else if (robot_dir == DOWN){
+
+	  			      robot_y = robot_y - units;
+
+
+	  			  }
+	  			  else if (robot_dir == RIGHT){
+
+	  			      robot_x = robot_x + units;
+
+	  			  }
+	  			  else if (robot_dir == LEFT){
+
+	  			      robot_x = robot_x - units;
+
+	  			  }
+	  		if (((robot_x == 7) || (robot_x == 8)) && ((robot_y == 7) || (robot_y == 8))){
+	  			     STOP(100);
+	  				  while(1);
+	  			  }
+	  		next_dir = ChooseNextDirection();
+	  		if (!(robot_dir == next_dir)){
+	  			STOP(100);
+	  		}
+	  		TurnRobot(next_dir);
+	  	    robot_dir = next_dir;
+	  	}
+
+  }
+  }
+
+
+
+
+    /* USER CODE END WHILE */
+
+    /* USER CODE BEGIN 3 */
+
+
+  /* USER CODE END 3 */
+}
+
+/**
+  * @brief System Clock Configuration
+  * @retval None
+  */
+void SystemClock_Config(void)
+{
+  RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+  RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
+
+  /** Initializes the RCC Oscillators according to the specified parameters
+  * in the RCC_OscInitTypeDef structure.
+  */
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.HSEState = RCC_HSE_ON;
+  RCC_OscInitStruct.HSEPredivValue = RCC_HSE_PREDIV_DIV1;
+  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
+  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+  RCC_OscInitStruct.PLL.PLLMUL = RCC_PLL_MUL9;
+  if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Initializes the CPU, AHB and APB buses clocks
+  */
+  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
+                              |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
+  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
+  RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
+  RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
+  RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
+
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_ADC;
+  PeriphClkInit.AdcClockSelection = RCC_ADCPCLK2_DIV6;
+  if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
+  {
+    Error_Handler();
+  }
+}
+
+/**
+  * @brief ADC1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_ADC1_Init(void)
+{
+
+  /* USER CODE BEGIN ADC1_Init 0 */
+
+  /* USER CODE END ADC1_Init 0 */
+
+  ADC_ChannelConfTypeDef sConfig = {0};
+
+  /* USER CODE BEGIN ADC1_Init 1 */
+
+  /* USER CODE END ADC1_Init 1 */
+
+  /** Common config
+  */
+  hadc1.Instance = ADC1;
+  hadc1.Init.ScanConvMode = ADC_SCAN_ENABLE;
+  hadc1.Init.ContinuousConvMode = ENABLE;
+  hadc1.Init.DiscontinuousConvMode = DISABLE;
+  hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
+  hadc1.Init.DataAlign = ADC_DATAALIGN_RIGHT;
+  hadc1.Init.NbrOfConversion = 6;
+  if (HAL_ADC_Init(&hadc1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure Regular Channel
+  */
+  sConfig.Channel = ADC_CHANNEL_2;
+  sConfig.Rank = ADC_REGULAR_RANK_1;
+  sConfig.SamplingTime = ADC_SAMPLETIME_71CYCLES_5;
+  if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure Regular Channel
+  */
+  sConfig.Channel = ADC_CHANNEL_3;
+  sConfig.Rank = ADC_REGULAR_RANK_2;
+  if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure Regular Channel
+  */
+  sConfig.Channel = ADC_CHANNEL_4;
+  sConfig.Rank = ADC_REGULAR_RANK_3;
+  if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure Regular Channel
+  */
+  sConfig.Channel = ADC_CHANNEL_5;
+  sConfig.Rank = ADC_REGULAR_RANK_4;
+  if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure Regular Channel
+  */
+  sConfig.Channel = ADC_CHANNEL_8;
+  sConfig.Rank = ADC_REGULAR_RANK_5;
+  if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure Regular Channel
+  */
+  sConfig.Channel = ADC_CHANNEL_9;
+  sConfig.Rank = ADC_REGULAR_RANK_6;
+  if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN ADC1_Init 2 */
+
+  /* USER CODE END ADC1_Init 2 */
+
+}
+
+/**
+  * @brief I2C1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_I2C1_Init(void)
+{
+
+  /* USER CODE BEGIN I2C1_Init 0 */
+
+  /* USER CODE END I2C1_Init 0 */
+
+  /* USER CODE BEGIN I2C1_Init 1 */
+
+  /* USER CODE END I2C1_Init 1 */
+  hi2c1.Instance = I2C1;
+  hi2c1.Init.ClockSpeed = 100000;
+  hi2c1.Init.DutyCycle = I2C_DUTYCYCLE_2;
+  hi2c1.Init.OwnAddress1 = 0;
+  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
+  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
+  hi2c1.Init.OwnAddress2 = 0;
+  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
+  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
+  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN I2C1_Init 2 */
+
+  /* USER CODE END I2C1_Init 2 */
+
+}
+
+/**
+  * @brief SPI2 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_SPI2_Init(void)
+{
+
+  /* USER CODE BEGIN SPI2_Init 0 */
+
+  /* USER CODE END SPI2_Init 0 */
+
+  /* USER CODE BEGIN SPI2_Init 1 */
+
+  /* USER CODE END SPI2_Init 1 */
+  /* SPI2 parameter configuration*/
+  hspi2.Instance = SPI2;
+  hspi2.Init.Mode = SPI_MODE_MASTER;
+  hspi2.Init.Direction = SPI_DIRECTION_2LINES;
+  hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
+  hspi2.Init.CLKPolarity = SPI_POLARITY_LOW;
+  hspi2.Init.CLKPhase = SPI_PHASE_1EDGE;
+  hspi2.Init.NSS = SPI_NSS_SOFT;
+  hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_2;
+  hspi2.Init.FirstBit = SPI_FIRSTBIT_MSB;
+  hspi2.Init.TIMode = SPI_TIMODE_DISABLE;
+  hspi2.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
+  hspi2.Init.CRCPolynomial = 10;
+  if (HAL_SPI_Init(&hspi2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN SPI2_Init 2 */
+
+  /* USER CODE END SPI2_Init 2 */
+
+}
+
+/**
+  * @brief TIM1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM1_Init(void)
+{
+
+  /* USER CODE BEGIN TIM1_Init 0 */
+
+  /* USER CODE END TIM1_Init 0 */
+
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+  TIM_OC_InitTypeDef sConfigOC = {0};
+  TIM_BreakDeadTimeConfigTypeDef sBreakDeadTimeConfig = {0};
+
+  /* USER CODE BEGIN TIM1_Init 1 */
+
+  /* USER CODE END TIM1_Init 1 */
+  htim1.Instance = TIM1;
+  htim1.Init.Prescaler = 35;
+  htim1.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim1.Init.Period = 99;
+  htim1.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim1.Init.RepetitionCounter = 0;
+  htim1.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_PWM_Init(&htim1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim1, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sConfigOC.OCMode = TIM_OCMODE_PWM1;
+  sConfigOC.Pulse = 0;
+  sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
+  sConfigOC.OCNPolarity = TIM_OCNPOLARITY_HIGH;
+  sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
+  sConfigOC.OCIdleState = TIM_OCIDLESTATE_RESET;
+  sConfigOC.OCNIdleState = TIM_OCNIDLESTATE_RESET;
+  if (HAL_TIM_PWM_ConfigChannel(&htim1, &sConfigOC, TIM_CHANNEL_2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_TIM_PWM_ConfigChannel(&htim1, &sConfigOC, TIM_CHANNEL_3) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sBreakDeadTimeConfig.OffStateRunMode = TIM_OSSR_DISABLE;
+  sBreakDeadTimeConfig.OffStateIDLEMode = TIM_OSSI_DISABLE;
+  sBreakDeadTimeConfig.LockLevel = TIM_LOCKLEVEL_OFF;
+  sBreakDeadTimeConfig.DeadTime = 0;
+  sBreakDeadTimeConfig.BreakState = TIM_BREAK_DISABLE;
+  sBreakDeadTimeConfig.BreakPolarity = TIM_BREAKPOLARITY_HIGH;
+  sBreakDeadTimeConfig.AutomaticOutput = TIM_AUTOMATICOUTPUT_DISABLE;
+  if (HAL_TIMEx_ConfigBreakDeadTime(&htim1, &sBreakDeadTimeConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM1_Init 2 */
+
+  /* USER CODE END TIM1_Init 2 */
+  HAL_TIM_MspPostInit(&htim1);
+
+}
+
+/**
+  * @brief TIM2 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM2_Init(void)
+{
+
+  /* USER CODE BEGIN TIM2_Init 0 */
+
+  /* USER CODE END TIM2_Init 0 */
+
+  TIM_Encoder_InitTypeDef sConfig = {0};
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+
+  /* USER CODE BEGIN TIM2_Init 1 */
+
+  /* USER CODE END TIM2_Init 1 */
+  htim2.Instance = TIM2;
+  htim2.Init.Prescaler = 0;
+  htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim2.Init.Period = 65535;
+  htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  sConfig.EncoderMode = TIM_ENCODERMODE_TI12;
+  sConfig.IC1Polarity = TIM_ICPOLARITY_RISING;
+  sConfig.IC1Selection = TIM_ICSELECTION_DIRECTTI;
+  sConfig.IC1Prescaler = TIM_ICPSC_DIV1;
+  sConfig.IC1Filter = 0;
+  sConfig.IC2Polarity = TIM_ICPOLARITY_RISING;
+  sConfig.IC2Selection = TIM_ICSELECTION_DIRECTTI;
+  sConfig.IC2Prescaler = TIM_ICPSC_DIV1;
+  sConfig.IC2Filter = 0;
+  if (HAL_TIM_Encoder_Init(&htim2, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim2, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM2_Init 2 */
+
+  /* USER CODE END TIM2_Init 2 */
+
+}
+
+/**
+  * @brief TIM3 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM3_Init(void)
+{
+
+  /* USER CODE BEGIN TIM3_Init 0 */
+
+  /* USER CODE END TIM3_Init 0 */
+
+  TIM_Encoder_InitTypeDef sConfig = {0};
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+
+  /* USER CODE BEGIN TIM3_Init 1 */
+
+  /* USER CODE END TIM3_Init 1 */
+  htim3.Instance = TIM3;
+  htim3.Init.Prescaler = 0;
+  htim3.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim3.Init.Period = 65535;
+  htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  sConfig.EncoderMode = TIM_ENCODERMODE_TI12;
+  sConfig.IC1Polarity = TIM_ICPOLARITY_RISING;
+  sConfig.IC1Selection = TIM_ICSELECTION_DIRECTTI;
+  sConfig.IC1Prescaler = TIM_ICPSC_DIV1;
+  sConfig.IC1Filter = 0;
+  sConfig.IC2Polarity = TIM_ICPOLARITY_RISING;
+  sConfig.IC2Selection = TIM_ICSELECTION_DIRECTTI;
+  sConfig.IC2Prescaler = TIM_ICPSC_DIV1;
+  sConfig.IC2Filter = 0;
+  if (HAL_TIM_Encoder_Init(&htim3, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim3, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM3_Init 2 */
+
+  /* USER CODE END TIM3_Init 2 */
+
+}
+
+/**
+  * @brief USART1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_USART1_UART_Init(void)
+{
+
+  /* USER CODE BEGIN USART1_Init 0 */
+
+  /* USER CODE END USART1_Init 0 */
+
+  /* USER CODE BEGIN USART1_Init 1 */
+
+  /* USER CODE END USART1_Init 1 */
+  huart1.Instance = USART1;
+  huart1.Init.BaudRate = 9600;
+  huart1.Init.WordLength = UART_WORDLENGTH_8B;
+  huart1.Init.StopBits = UART_STOPBITS_1;
+  huart1.Init.Parity = UART_PARITY_NONE;
+  huart1.Init.Mode = UART_MODE_TX_RX;
+  huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  huart1.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&huart1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART1_Init 2 */
+
+  /* USER CODE END USART1_Init 2 */
+
+}
+
+/**
+  * Enable DMA controller clock
+  */
+static void MX_DMA_Init(void)
+{
+
+  /* DMA controller clock enable */
+  __HAL_RCC_DMA1_CLK_ENABLE();
+
+  /* DMA interrupt init */
+  /* DMA1_Channel1_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA1_Channel1_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
+
+}
+
+/**
+  * @brief GPIO Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_GPIO_Init(void)
+{
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+  /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOC_CLK_ENABLE();
+  __HAL_RCC_GPIOD_CLK_ENABLE();
+  __HAL_RCC_GPIOA_CLK_ENABLE();
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12|GPIO_PIN_3|GPIO_PIN_4, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11|GPIO_PIN_12|GPIO_PIN_15, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin : PC13 */
+  GPIO_InitStruct.Pin = GPIO_PIN_13;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PC14 PC15 */
+  GPIO_InitStruct.Pin = GPIO_PIN_14|GPIO_PIN_15;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PB10 PB11 */
+  GPIO_InitStruct.Pin = GPIO_PIN_10|GPIO_PIN_11;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PB12 PB3 PB4 */
+  GPIO_InitStruct.Pin = GPIO_PIN_12|GPIO_PIN_3|GPIO_PIN_4;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PA11 PA12 PA15 */
+  GPIO_InitStruct.Pin = GPIO_PIN_11|GPIO_PIN_12|GPIO_PIN_15;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+}
+
+/* USER CODE BEGIN 4 */
+void OLED_Countdown(void){
+	char* numbers[]={"3","2","1"};
+	for(int i=0 ; i<3 ; i++){
+		SSD1306_Clear();
+		SSD1306_SetCursor(58,2);  //center the number
+		SSD1306_WriteString_12x16(numbers[i]);
+		SSD1306_UpdateScreen();
+		HAL_Delay(1000);
+
+	}
+	//Go
+	SSD1306_Clear();
+	SSD1306_SetCursor(46,2);
+	SSD1306_WriteString_12x16("GO!");
+	SSD1306_UpdateScreen();
+	HAL_Delay(500);
+
+
+}
+
+
+
+
+void go_straight(uint8_t RBA, uint8_t LBA, uint8_t *NRBA, uint8_t *NLBA, uint8_t *NFBA,uint8_t *units){
+    int16_t Right_inclined_overshoot_count,Left_inclined_overshoot_count,Right_overshoot_count,Left_overshoot_count;
+    int16_t Right_bounce_count,Left_bounce_count,Front_bounce_count;
+    int16_t right_barrier_checking_count,left_barrier_checking_count;
+
+    uint8_t mode;
+    float spot_from_right, spot_from_left, spot_from_middle;
+    uint8_t Right_barrier_available, Left_barrier_available, Front_barrier_available;
+    uint8_t Right_levelling, Left_levelling;
+
+    uint8_t running = 1;
+    uint8_t levelling_changed,barrier_changed;
+    Right_barrier_available = RBA;
+    Left_barrier_available = LBA;
+    Front_barrier_available = 0;
+
+    Right_levelling = Right_barrier_available;
+    Left_levelling = Left_barrier_available;
+    levelling_changed = 1;
+    barrier_changed = 0;
+
+    uint8_t front_barrier_appearing = 0;
+    uint8_t side_barrier_appearing = 0;
+    uint8_t side_barrier_disappearing = 0;
+    uint8_t barrier_unchanging = 1;
+    uint8_t to_take_decisions = 0;
+
+    int16_t front_barrier_appearing_count;
+    int16_t side_barrier_appearing_count;
+    int16_t side_barrier_disappearing_count;
+    int16_t barrier_unchanged_count = 1650;
+
+
+
+    int base_speed = 40;
+    float error = 0, last_error = 0, integral = 0, derivative = 0;
+
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, 0);
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, 0);
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_15, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_SET);
+
+    float distance_buffer[6];
+            for (int i = 0; i < 6; i++) {
+        		float voltage = (adc_buffer[i] * 3.3f) / 4095.0f;
+        		if (voltage > 0.24)
+        			  distance_buffer[i] = 4.9f / (voltage - 0.075f);
+        		else
+        			  distance_buffer[i] = 30;
+            }
+
+     float Right_distance = distance_buffer[0];
+     float Left_distance = distance_buffer[3];
+     float Right_inclined_distance = distance_buffer[1];
+     float Left_inclined_distance = distance_buffer[2];
+     float Front_distance_1 = distance_buffer[4];
+     float Front_distance_2 = distance_buffer[5];
+     float Front_distance = (Front_distance_1+Front_distance_2)/2.0;
+
+    if (Right_inclined_distance > 13)
+    	Right_levelling = 0;
+    if (Left_inclined_distance > 13)
+        Left_levelling = 0;
+
+    __HAL_TIM_SET_COUNTER(&htim2, 0);
+    __HAL_TIM_SET_COUNTER(&htim3, 0);
+
+
+    while(running && (continue_flag == 1)){
+    	for (uint8_t i = 0; i < 4; i++)
+    	    			    {
+    	    			  	    if (Button_UpdateMulti(i))
+    	    			  	    {
+    	    			  	              // handle each button separately
+    	    			  	         if (i == 3)
+    	    			  	         {
+    	    			  	        	 continue_flag = 0;
+    	    			  	        	search_running = 0;
+    	    			  	        	fast_running = 0;
+
+    	    			  	         }
+
+    	    			  	    }
+    	    			    }
+    	float distance_buffer[6];
+        for (int i = 0; i < 6; i++) {
+    		float voltage = (adc_buffer[i] * 3.3f) / 4095.0f;
+    		if (voltage > 0.24)
+    			  distance_buffer[i] = 4.9f / (voltage - 0.075f);
+    		else
+    			  distance_buffer[i] = 30;
+        }
+
+    	float Right_distance = distance_buffer[0];
+    	float Left_distance = distance_buffer[3];
+    	float Right_inclined_distance = distance_buffer[1];
+    	float Left_inclined_distance = distance_buffer[2];
+    	float Front_distance_1 = distance_buffer[4];
+    	float Front_distance_2 = distance_buffer[5];
+    	float Front_distance = (Front_distance_1+Front_distance_2)/2.0;
+
+    	int16_t Right_encoder_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim2);
+    	int16_t Left_encoder_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
+
+    	if (Right_levelling == 1){
+    	    if (Right_inclined_distance > 15){
+    	    	 if (Right_encoder_count > Right_inclined_overshoot_count){
+    	    		 Right_levelling = 0;
+    	    		 levelling_changed = 1;
+    	    	 }
+    	    }
+    	    else{
+    	    	 Right_inclined_overshoot_count = 50 + Right_encoder_count;
+    	    }
+    	}
+
+    	if (Left_levelling == 1){
+    		if (Left_inclined_distance > 15){
+    	          if (Left_encoder_count > Left_inclined_overshoot_count){
+    	              Left_levelling = 0;
+    	              levelling_changed = 1;
+    	          }
+    	    }
+    	    else{
+    	          Left_inclined_overshoot_count = 50 + Left_encoder_count;
+    	    }
+    	}
+
+    	if (Front_distance < 12.5){
+    		if (Front_barrier_available == 0){
+    	       if (Right_encoder_count > Front_bounce_count){
+    	    	   Front_barrier_available = 1;
+    	    	   front_barrier_appearing = 1;
+    	    	   front_barrier_appearing_count = (Right_encoder_count + Left_encoder_count)/2 + 600;
+    	       }
+    		}
+    	}
+    	else{
+    	    Front_bounce_count = 200 + Right_encoder_count;
+    	}
+
+
+    	if (Right_distance > 10){
+    		if (Right_barrier_available == 1){
+    	        if (Right_encoder_count > Right_overshoot_count){
+    	    			  Right_barrier_available = 0;
+    	    			  barrier_changed = 1;
+    	    			  side_barrier_disappearing = 1;
+    	    			  side_barrier_disappearing_count = (Right_encoder_count + Left_encoder_count)/2 + 800;
+    	         }
+    	     }
+    	     else{
+    	    	 Right_bounce_count = 400 + Right_encoder_count;
+    	     }
+
+    	 }
+    	 else{
+    	     if (Right_barrier_available == 1){
+    	          Right_overshoot_count = 150 + Right_encoder_count;
+    	     }
+    	     else{
+    	          if (Right_encoder_count > Right_bounce_count){
+    	            	  Right_barrier_available = 1;
+    	            	  barrier_changed = 1;
+    	            	  side_barrier_appearing = 1;
+    	            	  side_barrier_appearing_count = (Right_encoder_count + Left_encoder_count)/2 + 700;
+    	            	  Right_levelling = 1;
+    	            	  levelling_changed = 1;
+    	          }
+    	      }
+    	  }
+
+
+    	if (Left_distance > 10){
+    		if (Left_barrier_available == 1){
+    			if (Left_encoder_count > Left_overshoot_count){
+    	    		Left_barrier_available = 0;
+    	    		side_barrier_disappearing = 1;
+    	    		side_barrier_disappearing_count = (Right_encoder_count + Left_encoder_count)/2 + 800;
+    	         }
+    	    }
+    	    else{
+    	         Left_bounce_count = 400 + Left_encoder_count;
+    	    }
+    	 }
+    	 else{
+    	     if (Left_barrier_available == 1){
+    	    	 Left_overshoot_count = 150 + Left_encoder_count;
+    	     }
+    	     else{
+    	    	 if (Left_encoder_count > Left_bounce_count){
+    	    		 Left_barrier_available = 1;
+    	    		 side_barrier_appearing = 1;
+    	    		 side_barrier_appearing_count = (Right_encoder_count + Left_encoder_count)/2 + 700;
+    	    		 Left_levelling = 1;
+    	    		 levelling_changed = 1;
+    	    	 }
+    	     }
+    	  }
+
+
+    	if (levelling_changed == 1){
+    	    if ((Right_levelling == 1) && (Left_levelling == 1)){
+    	    	mode = 1;
+    	        spot_from_middle = Left_distance - Right_distance;
+    	        if(spot_from_middle > 3){
+    	        	spot_from_middle = 3;
+    	        }
+    	        else if (spot_from_middle < -3){
+    	        	spot_from_middle = -3;
+    	        }
+    	    }
+    	    else if ((Right_levelling == 1) && (Left_levelling == 0)){
+    	        mode = 2;
+    	        spot_from_right = Right_distance;
+    	    }
+    	    else if ((Right_levelling == 0) && (Left_levelling == 1)){
+    	        mode = 3;
+    	        spot_from_left = Left_distance;
+    	    }
+    	    else{
+    	        mode = 4;
+    	    }
+
+    	    integral = 0;
+    	    derivative = 0;
+    	    last_error = 0;
+    	    levelling_changed = 0;
+    	}
+
+
+        if (front_barrier_appearing == 1){
+        	if (((Right_encoder_count + Left_encoder_count)/2) > front_barrier_appearing_count){
+        	     to_take_decisions = 1;
+        	}
+        }
+        else if (side_barrier_disappearing == 1){
+        	if (((Right_encoder_count + Left_encoder_count)/2) > side_barrier_disappearing_count){
+        	     to_take_decisions = 1;
+        	}
+        }
+        else if (side_barrier_appearing == 1){
+        	if (((Right_encoder_count + Left_encoder_count)/2) > side_barrier_appearing_count){
+        	     to_take_decisions = 1;
+        	}
+        }
+        else if (barrier_unchanging == 1){
+        	if (((Right_encoder_count + Left_encoder_count)/2) > barrier_unchanged_count){
+        	     to_take_decisions = 1;
+        	}
+        }
+
+        if (to_take_decisions == 1){
+        	if ((Right_barrier_available == 1) && (Left_barrier_available == 1) && (Front_barrier_available == 0)){
+        		front_barrier_appearing = 0;
+        		side_barrier_appearing = 0;
+        	    side_barrier_disappearing = 0;
+        	    barrier_unchanging = 0;
+        	    to_take_decisions = 0;
+        	}
+        	else{
+        		running = 0;
+        		STOP(100);
+        	}
+        }
+
+
+
+
+    	float output;
+
+    	if (mode == 1){
+    		float Kp = 8.0;
+    		float Ki = 0.0001;
+    		float Kd = 3;
+
+    		error = Left_distance - Right_distance - spot_from_middle;
+
+    	    integral += error;
+    	    derivative = error - last_error;
+    	    output = Kp*error + Ki*integral + Kd*derivative;
+    	    last_error = error;
+    	}
+    	else if (mode == 2){
+    		float Kp = 8.0;
+    		float Ki = 0.00035;
+    		float Kd = 4;
+
+    	    error = spot_from_right - Right_distance;
+
+    	    integral += error;
+    	    derivative = error - last_error;
+    	    output = Kp*error + Ki*integral + Kd*derivative;
+    	    last_error = error;
+    	}
+    	else if (mode == 3){
+    		float Kp = 8.0;
+    		float Ki = 0.00035;
+    		float Kd = 4;
+
+    	    error = Left_distance - spot_from_left;
+
+    	    integral += error;
+    	    derivative = error - last_error;
+    	    output = Kp*error + Ki*integral + Kd*derivative;
+    	    last_error = error;
+    	 }
+    	else{
+    		output = 0;
+    	}
+
+
+
+
+    	int left_motor_speed = base_speed - (int)output;
+    	int right_motor_speed = base_speed + (int)output;
+
+    	if(left_motor_speed > 99) left_motor_speed = 99;
+        if(left_motor_speed < 0) left_motor_speed = 0;
+    	if(right_motor_speed > 99) right_motor_speed = 99;
+    	if(right_motor_speed < 0) right_motor_speed = 0;
+
+
+    	__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, right_motor_speed-1);
+    	__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, left_motor_speed);
+
+    	}
+
+    int16_t Right_encoder_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim2);
+    int16_t Left_encoder_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
+    int16_t total_count = (Right_encoder_count + Left_encoder_count)/2;
+    float count = total_count / (float)1800;
+    int r = (int)(count + 0.5f);
+
+
+        *NRBA = Right_barrier_available;
+        *NLBA = Left_barrier_available;
+        *NFBA = Front_barrier_available;
+        *units = r;
+
+}
+
+void go_straight_no_stop(uint8_t RBA, uint8_t LBA, uint8_t *NRBA, uint8_t *NLBA, uint8_t *NFBA,uint8_t *units){
+    int16_t Right_inclined_overshoot_count,Left_inclined_overshoot_count,Right_overshoot_count,Left_overshoot_count;
+    int16_t Right_bounce_count,Left_bounce_count,Front_bounce_count;
+    int16_t right_barrier_checking_count,left_barrier_checking_count;
+
+    uint8_t mode;
+    float spot_from_right, spot_from_left, spot_from_middle;
+    uint8_t Right_barrier_available, Left_barrier_available, Front_barrier_available;
+    uint8_t Right_levelling, Left_levelling;
+
+    uint8_t running = 1;
+    uint8_t levelling_changed,barrier_changed;
+    Right_barrier_available = RBA;
+    Left_barrier_available = LBA;
+    Front_barrier_available = 0;
+
+    Right_levelling = Right_barrier_available;
+    Left_levelling = Left_barrier_available;
+    levelling_changed = 1;
+    barrier_changed = 0;
+
+    uint8_t front_barrier_appearing = 0;
+    uint8_t side_barrier_appearing = 0;
+    uint8_t side_barrier_disappearing = 0;
+    uint8_t barrier_unchanging = 1;
+    uint8_t to_take_decisions = 0;
+
+    int16_t front_barrier_appearing_count;
+    int16_t side_barrier_appearing_count;
+    int16_t side_barrier_disappearing_count;
+    int16_t barrier_unchanged_count = 1650;
+
+
+
+    int base_speed = 40;
+    float error = 0, last_error = 0, integral = 0, derivative = 0;
+
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, 0);
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, 0);
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_15, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_SET);
+
+    float distance_buffer[6];
+            for (int i = 0; i < 6; i++) {
+        		float voltage = (adc_buffer[i] * 3.3f) / 4095.0f;
+        		if (voltage > 0.24)
+        			  distance_buffer[i] = 4.9f / (voltage - 0.075f);
+        		else
+        			  distance_buffer[i] = 30;
+            }
+
+     float Right_distance = distance_buffer[0];
+     float Left_distance = distance_buffer[3];
+     float Right_inclined_distance = distance_buffer[1];
+     float Left_inclined_distance = distance_buffer[2];
+     float Front_distance_1 = distance_buffer[4];
+     float Front_distance_2 = distance_buffer[5];
+     float Front_distance = (Front_distance_1+Front_distance_2)/2.0;
+
+    if (Right_inclined_distance > 13)
+    	Right_levelling = 0;
+    if (Left_inclined_distance > 13)
+        Left_levelling = 0;
+
+    __HAL_TIM_SET_COUNTER(&htim2, 0);
+    __HAL_TIM_SET_COUNTER(&htim3, 0);
+
+
+    while(running && (continue_flag == 1)){
+    	for (uint8_t i = 0; i < 4; i++)
+    	    			    {
+    	    			  	    if (Button_UpdateMulti(i))
+    	    			  	    {
+    	    			  	              // handle each button separately
+    	    			  	         if (i == 3)
+    	    			  	         {
+    	    			  	        	 continue_flag = 0;
+    	    			  	        	search_running = 0;
+    	    			  	        	fast_running = 0;
+
+    	    			  	         }
+
+    	    			  	    }
+    	    			    }
+    	float distance_buffer[6];
+        for (int i = 0; i < 6; i++) {
+    		float voltage = (adc_buffer[i] * 3.3f) / 4095.0f;
+    		if (voltage > 0.24)
+    			  distance_buffer[i] = 4.9f / (voltage - 0.075f);
+    		else
+    			  distance_buffer[i] = 30;
+        }
+
+    	float Right_distance = distance_buffer[0];
+    	float Left_distance = distance_buffer[3];
+    	float Right_inclined_distance = distance_buffer[1];
+    	float Left_inclined_distance = distance_buffer[2];
+    	float Front_distance_1 = distance_buffer[4];
+    	float Front_distance_2 = distance_buffer[5];
+    	float Front_distance = (Front_distance_1+Front_distance_2)/2.0;
+
+    	int16_t Right_encoder_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim2);
+    	int16_t Left_encoder_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
+
+    	if (Right_levelling == 1){
+    	    if (Right_inclined_distance > 15){
+    	    	 if (Right_encoder_count > Right_inclined_overshoot_count){
+    	    		 Right_levelling = 0;
+    	    		 levelling_changed = 1;
+    	    	 }
+    	    }
+    	    else{
+    	    	 Right_inclined_overshoot_count = 50 + Right_encoder_count;
+    	    }
+    	}
+
+    	if (Left_levelling == 1){
+    		if (Left_inclined_distance > 15){
+    	          if (Left_encoder_count > Left_inclined_overshoot_count){
+    	              Left_levelling = 0;
+    	              levelling_changed = 1;
+    	          }
+    	    }
+    	    else{
+    	          Left_inclined_overshoot_count = 50 + Left_encoder_count;
+    	    }
+    	}
+
+    	if (Front_distance < 12.5){
+    		if (Front_barrier_available == 0){
+    	       if (Right_encoder_count > Front_bounce_count){
+    	    	   Front_barrier_available = 1;
+    	    	   front_barrier_appearing = 1;
+    	    	   front_barrier_appearing_count = (Right_encoder_count + Left_encoder_count)/2 + 600;
+    	       }
+    		}
+    	}
+    	else{
+    	    Front_bounce_count = 200 + Right_encoder_count;
+    	}
+
+
+    	if (Right_distance > 10){
+    		if (Right_barrier_available == 1){
+    	        if (Right_encoder_count > Right_overshoot_count){
+    	    			  Right_barrier_available = 0;
+    	    			  barrier_changed = 1;
+    	    			  side_barrier_disappearing = 1;
+    	    			  side_barrier_disappearing_count = (Right_encoder_count + Left_encoder_count)/2 + 800;
+    	         }
+    	     }
+    	     else{
+    	    	 Right_bounce_count = 400 + Right_encoder_count;
+    	     }
+
+    	 }
+    	 else{
+    	     if (Right_barrier_available == 1){
+    	          Right_overshoot_count = 150 + Right_encoder_count;
+    	     }
+    	     else{
+    	          if (Right_encoder_count > Right_bounce_count){
+    	            	  Right_barrier_available = 1;
+    	            	  barrier_changed = 1;
+    	            	  side_barrier_appearing = 1;
+    	            	  side_barrier_appearing_count = (Right_encoder_count + Left_encoder_count)/2 + 700;
+    	            	  Right_levelling = 1;
+    	            	  levelling_changed = 1;
+    	          }
+    	      }
+    	  }
+
+
+    	if (Left_distance > 10){
+    		if (Left_barrier_available == 1){
+    			if (Left_encoder_count > Left_overshoot_count){
+    	    		Left_barrier_available = 0;
+    	    		side_barrier_disappearing = 1;
+    	    		side_barrier_disappearing_count = (Right_encoder_count + Left_encoder_count)/2 + 800;
+    	         }
+    	    }
+    	    else{
+    	         Left_bounce_count = 400 + Left_encoder_count;
+    	    }
+    	 }
+    	 else{
+    	     if (Left_barrier_available == 1){
+    	    	 Left_overshoot_count = 150 + Left_encoder_count;
+    	     }
+    	     else{
+    	    	 if (Left_encoder_count > Left_bounce_count){
+    	    		 Left_barrier_available = 1;
+    	    		 side_barrier_appearing = 1;
+    	    		 side_barrier_appearing_count = (Right_encoder_count + Left_encoder_count)/2 + 700;
+    	    		 Left_levelling = 1;
+    	    		 levelling_changed = 1;
+    	    	 }
+    	     }
+    	  }
+
+
+    	if (levelling_changed == 1){
+    	    if ((Right_levelling == 1) && (Left_levelling == 1)){
+    	    	mode = 1;
+    	        spot_from_middle = Left_distance - Right_distance;
+    	        if(spot_from_middle > 3){
+    	            	        	spot_from_middle = 3;
+    	            	        }
+    	            	        else if (spot_from_middle < -3){
+    	            	        	spot_from_middle = -3;
+    	            	        }
+    	    }
+    	    else if ((Right_levelling == 1) && (Left_levelling == 0)){
+    	        mode = 2;
+    	        spot_from_right = Right_distance;
+    	    }
+    	    else if ((Right_levelling == 0) && (Left_levelling == 1)){
+    	        mode = 3;
+    	        spot_from_left = Left_distance;
+    	    }
+    	    else{
+    	        mode = 4;
+    	    }
+
+    	    integral = 0;
+    	    derivative = 0;
+    	    last_error = 0;
+    	    levelling_changed = 0;
+    	}
+
+
+        if (front_barrier_appearing == 1){
+        	if (((Right_encoder_count + Left_encoder_count)/2) > front_barrier_appearing_count){
+        	     to_take_decisions = 1;
+        	}
+        }
+        else if (side_barrier_disappearing == 1){
+        	if (((Right_encoder_count + Left_encoder_count)/2) > side_barrier_disappearing_count){
+        	     to_take_decisions = 1;
+        	}
+        }
+        else if (side_barrier_appearing == 1){
+        	if (((Right_encoder_count + Left_encoder_count)/2) > side_barrier_appearing_count){
+        	     to_take_decisions = 1;
+        	}
+        }
+        else if (barrier_unchanging == 1){
+        	if (((Right_encoder_count + Left_encoder_count)/2) > barrier_unchanged_count){
+        	     to_take_decisions = 1;
+        	}
+        }
+
+        if (to_take_decisions == 1){
+        	if ((Right_barrier_available == 1) && (Left_barrier_available == 1) && (Front_barrier_available == 0)){
+        		front_barrier_appearing = 0;
+        		side_barrier_appearing = 0;
+        	    side_barrier_disappearing = 0;
+        	    barrier_unchanging = 0;
+        	    to_take_decisions = 0;
+        	}
+        	else{
+        		running = 0;
+        	}
+        }
+
+
+
+
+    	float output;
+
+    	if (mode == 1){
+    		float Kp = 8.0;
+    		float Ki = 0.0001;
+    		float Kd = 3;
+
+    		error = Left_distance - Right_distance - spot_from_middle;
+
+    	    integral += error;
+    	    derivative = error - last_error;
+    	    output = Kp*error + Ki*integral + Kd*derivative;
+    	    last_error = error;
+    	}
+    	else if (mode == 2){
+    		float Kp = 8.0;
+    		float Ki = 0.00035;
+    		float Kd = 4;
+
+    	    error = spot_from_right - Right_distance;
+
+    	    integral += error;
+    	    derivative = error - last_error;
+    	    output = Kp*error + Ki*integral + Kd*derivative;
+    	    last_error = error;
+    	}
+    	else if (mode == 3){
+    		float Kp = 8.0;
+    		float Ki = 0.00035;
+    		float Kd = 4;
+
+    	    error = Left_distance - spot_from_left;
+
+    	    integral += error;
+    	    derivative = error - last_error;
+    	    output = Kp*error + Ki*integral + Kd*derivative;
+    	    last_error = error;
+    	 }
+    	else{
+    		output = 0;
+    	}
+
+
+
+
+    	int left_motor_speed = base_speed - (int)output;
+    	int right_motor_speed = base_speed + (int)output;
+
+    	if(left_motor_speed > 99) left_motor_speed = 99;
+        if(left_motor_speed < 0) left_motor_speed = 0;
+    	if(right_motor_speed > 99) right_motor_speed = 99;
+    	if(right_motor_speed < 0) right_motor_speed = 0;
+
+
+    	__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, right_motor_speed-1);
+    	__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, left_motor_speed);
+
+    	}
+
+    int16_t Right_encoder_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim2);
+    int16_t Left_encoder_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
+    int16_t total_count = (Right_encoder_count + Left_encoder_count)/2;
+    float count = total_count / (float)1800;
+    int r = (int)(count + 0.5f);
+
+
+        *NRBA = Right_barrier_available;
+        *NLBA = Left_barrier_available;
+        *NFBA = Front_barrier_available;
+        *units = r;
+
+}
+
+void TURN(int16_t target_ticks)
+{
+    int16_t right, left;
+    int16_t turn_ticks;
+
+    uint32_t time_to_release;
+    uint8_t first_reached = 1;
+
+    float error, last_error = 0;
+    float integral = 0, derivative;
+    float output;
+
+    const float Kp = 2.5f;
+    const float Ki = 0.0f;
+    const float Kd = 0.9f;
+
+    const int max_pwm = 45;
+    const int min_pwm = 15;
+    const int deadband = 15;
+
+    __HAL_TIM_SET_COUNTER(&htim2, 0);
+    __HAL_TIM_SET_COUNTER(&htim3, 0);
+
+    while (continue_flag == 1)
+    {
+    	for (uint8_t i = 0; i < 4; i++)
+    			    {
+    			  	    if (Button_UpdateMulti(i))
+    			  	    {
+    			  	              // handle each button separately
+    			  	         if (i == 3)
+    			  	         {
+    			  	        	 continue_flag = 0;
+    			  	        	search_running = 0;
+    			  	        	fast_running = 0;
+
+    			  	         }
+
+    			  	    }
+    			    }
+
+        right = (int16_t)__HAL_TIM_GET_COUNTER(&htim2);
+        left  = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
+
+        turn_ticks = (right - left) / 2;
+        error = target_ticks - turn_ticks;
+
+        if ((error <= deadband) && (error >= ((-1)*deadband))){
+        	if(first_reached == 1){
+        	   time_to_release = HAL_GetTick() + 300;
+        	   first_reached = 0;
+        	}
+        	else{
+        		uint32_t current_time = HAL_GetTick();
+        		if(current_time > time_to_release){
+        			break;
+        		}
+        	}
+
+        }
+
+        derivative = error - last_error;
+        output = Kp * error + Kd * derivative;
+        last_error = error;
+
+        int pwm;
+        if (output > 0){
+        	pwm = (int)output;
+        }
+        else{
+        	pwm = (int)((-1)*output);
+        }
+
+
+        if (pwm > max_pwm) pwm = max_pwm;
+        if (pwm < min_pwm) pwm = min_pwm;
+
+        if (output > 0)
+        {
+            // rotate forward
+            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_RESET);
+            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_SET);
+            HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_SET);
+            HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_RESET);
+        }
+        else
+        {
+            // reverse correction (overshoot)
+            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_SET);
+            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_RESET);
+            HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_RESET);
+            HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_SET);
+        }
+
+        __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, pwm);
+        __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, pwm);
+    }
+
+    // HARD BRAKE
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, 0);
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, 0);
+
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_RESET);
+}
+
+void TURN_180(void){
+	float distance_buffer[6];
+    for (int i = 0; i < 6; i++) {
+    	 float voltage = (adc_buffer[i] * 3.3f) / 4095.0f;
+         if (voltage > 0.24)
+			   distance_buffer[i] = 4.9f / (voltage - 0.075f);
+		 else
+			   distance_buffer[i] = 30;
+    }
+
+			    	      	float Right_distance = distance_buffer[0];
+			    	      	float Left_distance = distance_buffer[3];
+			    	      	float Right_inclined_distance = distance_buffer[1];
+			    	      	float Left_inclined_distance = distance_buffer[2];
+			    	      	float Front_distance_1 = distance_buffer[4];
+			    	      	float Front_distance_2 = distance_buffer[5];
+			    	      	float Front_distance = (Front_distance_1+Front_distance_2)/2.0;
+			    	      	if (Right_distance > Left_distance){
+			    	      		TURN(-1260);
+			    	      	}
+			    	      	else{
+			    	      		TURN(1260);
+			    	      	}
+}
+
+void STOP(int16_t target_ticks){
+	int16_t right, left;
+	int16_t stop_ticks;
+
+	uint32_t time_to_release;
+	uint8_t first_reached = 1;
+
+	float error, last_error = 0;
+	float integral = 0, derivative;
+	float output;
+
+	const float Kp = 4.0f;
+	const float Ki = 0.0f;
+	const float Kd = 1.5f;
+
+	const int max_pwm = 45;
+	const int min_pwm = 15;
+	const int deadband = 15;
+
+	int16_t right_start_count = (int16_t)__HAL_TIM_GET_COUNTER(&htim2);
+	int16_t left_start_count  = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
+
+	while(1){
+		right = (int16_t)__HAL_TIM_GET_COUNTER(&htim2) - right_start_count;
+		left  = (int16_t)__HAL_TIM_GET_COUNTER(&htim3) - left_start_count;
+
+		stop_ticks = (right + left) / 2;
+		error = target_ticks - stop_ticks;
+
+		if ((error <= deadband) && (error >= ((-1)*deadband))){
+		     if(first_reached == 1){
+		          time_to_release = HAL_GetTick() + 300;
+		          first_reached = 0;
+		     }
+		     else{
+		          uint32_t current_time = HAL_GetTick();
+		          if(current_time > time_to_release){
+		        			break;
+		          }
+		     }
+
+		}
+		derivative = error - last_error;
+		output = Kp * error + Kd * derivative;
+		last_error = error;
+
+		int pwm;
+		if (output > 0){
+		     pwm = (int)output;
+		}
+		else{
+		     pwm = (int)((-1)*output);
+		}
+
+
+		if (pwm > max_pwm) pwm = max_pwm;
+		if (pwm < min_pwm) pwm = min_pwm;
+
+		if (output > 0)
+		{
+		            // rotate forward
+			HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_SET);
+			HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_RESET);
+			HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_SET);
+			HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_RESET);
+		}
+		else
+		{
+		            // reverse correction (overshoot)
+		    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_RESET);
+		    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_SET);
+		    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_RESET);
+		    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_SET);
+		 }
+
+		 __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, pwm);
+		 __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, pwm);
+
+    }
+	 __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, 0);
+	 __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, 0);
+
+	 HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_RESET);
+	 HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_RESET);
+	 HAL_GPIO_WritePin(GPIOB, GPIO_PIN_3, GPIO_PIN_RESET);
+	 HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_RESET);
+}
+
+
+void UpdateWalls(uint8_t x, uint8_t y, CellWalls walls) {
+    maze[x][y].walls = walls;
+
+    if (x < MAZE_SIZE - 1) maze[x + 1][y].walls.left = walls.right;
+    if (x > 0)          maze[x - 1][y].walls.right = walls.left;
+    if (y < MAZE_SIZE - 1) maze[x][y + 1].walls.down = walls.up;
+    if (y > 0)          maze[x][y - 1].walls.up = walls.down;
+}
+
+void UpdateFloodValues(uint8_t goal_x, uint8_t goal_y) {
+    for (int i=0;i<MAZE_SIZE;i++)
+        for (int j=0;j<MAZE_SIZE;j++)
+            maze[i][j].distance = 255;  // Unvisited distance
+
+    maze[goal_x][goal_y].distance = 0;
+    uint8_t changed = 1;
+
+    while (changed) {
+        changed = 0;
+        for (int x=0;x<MAZE_SIZE;x++) {
+            for (int y=0;y<MAZE_SIZE;y++) {
+                CellWalls w = maze[x][y].walls;
+                uint8_t d = maze[x][y].distance;
+
+                // Check neighbors
+                if (!w.up && y < MAZE_SIZE-1 && d + 1 < maze[x][y+1].distance) {
+                    maze[x][y+1].distance = d + 1; changed = 1;
+                }
+                if (!w.down && y > 0 && d + 1 < maze[x][y-1].distance) {
+                    maze[x][y-1].distance = d + 1; changed = 1;
+                }
+                if (!w.right && x < MAZE_SIZE-1 && d + 1 < maze[x+1][y].distance) {
+                    maze[x+1][y].distance = d + 1; changed = 1;
+                }
+                if (!w.left && x > 0 && d + 1 < maze[x-1][y].distance) {
+                    maze[x-1][y].distance = d + 1; changed = 1;
+                }
+            }
+        }
+    }
+}
+
+void UpdateFloodValues_2x2Goal(void)
+{
+    // Reset distances
+    for (int x = 0; x < MAZE_SIZE; x++)
+        for (int y = 0; y < MAZE_SIZE; y++)
+            maze[x][y].distance = 255;
+
+    // Define center goal cells
+    uint8_t cx1 = MAZE_SIZE/2 - 1;
+    uint8_t cx2 = MAZE_SIZE/2;
+    uint8_t cy1 = MAZE_SIZE/2 - 1;
+    uint8_t cy2 = MAZE_SIZE/2;
+
+    // Set all 4 center cells as goal (distance 0)
+    maze[cx1][cy1].distance = 0;
+    maze[cx1][cy2].distance = 0;
+    maze[cx2][cy1].distance = 0;
+    maze[cx2][cy2].distance = 0;
+
+    uint8_t changed = 1;
+
+    while (changed) {
+        changed = 0;
+
+        for (int x = 0; x < MAZE_SIZE; x++) {
+            for (int y = 0; y < MAZE_SIZE; y++) {
+
+                CellWalls w = maze[x][y].walls;
+                uint8_t d = maze[x][y].distance;
+
+                if (d == 255) continue;   // optimization
+
+                if (!w.up && y < MAZE_SIZE-1 && d + 1 < maze[x][y+1].distance) {
+                    maze[x][y+1].distance = d + 1;
+                    changed = 1;
+                }
+                if (!w.down && y > 0 && d + 1 < maze[x][y-1].distance) {
+                    maze[x][y-1].distance = d + 1;
+                    changed = 1;
+                }
+                if (!w.right && x < MAZE_SIZE-1 && d + 1 < maze[x+1][y].distance) {
+                    maze[x+1][y].distance = d + 1;
+                    changed = 1;
+                }
+                if (!w.left && x > 0 && d + 1 < maze[x-1][y].distance) {
+                    maze[x-1][y].distance = d + 1;
+                    changed = 1;
+                }
+            }
+        }
+    }
+}
+
+
+Direction ChooseNextDirection(void) {
+    Cell current = maze[robot_x][robot_y];
+    Direction best_dir = robot_dir;
+    uint8_t min_distance = 255;
+
+    if (!current.walls.up && robot_y < MAZE_SIZE-1 && maze[robot_x][robot_y+1].distance < min_distance) {
+        min_distance = maze[robot_x][robot_y+1].distance;
+        best_dir = UP;
+    }
+    if (!current.walls.down && robot_y > 0 && maze[robot_x][robot_y-1].distance < min_distance) {
+        min_distance = maze[robot_x][robot_y-1].distance;
+        best_dir = DOWN;
+    }
+    if (!current.walls.right && robot_x < MAZE_SIZE-1 && maze[robot_x+1][robot_y].distance < min_distance) {
+        min_distance = maze[robot_x+1][robot_y].distance;
+        best_dir = RIGHT;
+    }
+    if (!current.walls.left && robot_x > 0 && maze[robot_x-1][robot_y].distance < min_distance) {
+        min_distance = maze[robot_x-1][robot_y].distance;
+        best_dir = LEFT;
+    }
+
+    return best_dir;
+}
+
+void TurnRobot(Direction target_dir)
+{
+    int8_t diff = target_dir - robot_dir;
+
+    // Normalize to range -2 to +2
+    if (diff > 2)  diff -= 4;
+    if (diff < -2) diff += 4;
+
+    uint8_t RB = Right_barrier_available;
+    uint8_t LB = Left_barrier_available;
+    uint8_t FB = Front_barrier_available;
+
+    switch (diff)
+    {
+        case 0:{
+            // No turn
+            break;
+        }
+        case 1:{
+            // Turn right 90°
+        	Right_barrier_available = 0;
+        	Left_barrier_available = FB;
+            TURN(-610);
+            break;
+        }
+        case -1:{
+            // Turn left 90°
+        	Right_barrier_available = FB;
+        	Left_barrier_available = 0;
+            TURN(612);
+            break;
+        }
+        case 2:
+        case -2:{
+            // Turn 180°
+        	Right_barrier_available = LB;
+        	Left_barrier_available = RB;
+        	TURN_180();
+            break;
+        }
+    }
+
+
+}
+void InitMaze(void)
+{
+    for (int x = 0; x < MAZE_SIZE; x++) {
+        for (int y = 0; y < MAZE_SIZE; y++) {
+
+            // Clear all walls first
+            maze[x][y].walls.up    = 0;
+            maze[x][y].walls.right = 0;
+            maze[x][y].walls.down  = 0;
+            maze[x][y].walls.left  = 0;
+
+            maze[x][y].visited  = 0;
+            maze[x][y].distance = 255;
+
+            // Outer boundary walls
+            if (y == MAZE_SIZE - 1) maze[x][y].walls.up = 1;     // top edge
+            if (y == 0)             maze[x][y].walls.down = 1;  // bottom edge
+            if (x == MAZE_SIZE - 1) maze[x][y].walls.right = 1; // right edge
+            if (x == 0)             maze[x][y].walls.left = 1;  // left edge
+        }
+    }
+}
+
+
+
+uint8_t Button_UpdateMulti(uint8_t idx)
+{
+    // read the button state
+	uint8_t pressed;
+	if (HAL_GPIO_ReadPin(BUTTON_PORT[idx], BUTTON_PIN[idx]) == GPIO_PIN_RESET){
+		pressed = 1;
+	}
+	else{
+		pressed = 0;
+	}
+    uint32_t now = HAL_GetTick();
+
+    // IDLE
+    if (buttons[idx].state == 0)
+    {
+        if (pressed)
+        {
+            buttons[idx].state = 1;
+            buttons[idx].lastTick = now;
+        }
+    }
+
+    // DEBOUNCE
+    if (buttons[idx].state == 1)
+    {
+        if ((now - buttons[idx].lastTick) >= DEBOUNCE_TIME)
+        {
+            if (pressed)
+            {
+                buttons[idx].state = 2;
+                return 1;  // one press detected
+            }
+            else
+            {
+                buttons[idx].state = 0;  // false trigger
+            }
+        }
+    }
+
+    // PRESSED
+    if (buttons[idx].state == 2)
+    {
+        if (!pressed)
+        {
+            buttons[idx].state = 0;  // released
+        }
+    }
+
+    return 0;
+}
+
+void CopyMaze(Cell dest[MAZE_SIZE][MAZE_SIZE],
+              Cell src[MAZE_SIZE][MAZE_SIZE])
+{
+    for (int y = 0; y < MAZE_SIZE; y++)
+    {
+        for (int x = 0; x < MAZE_SIZE; x++)
+        {
+            dest[y][x] = src[y][x];  // struct copy
+        }
+    }
+}
+
+void updateFloodFillFastRun(void)
+{
+    // Reset distances
+    for (int x = 0; x < MAZE_SIZE; x++)
+        for (int y = 0; y < MAZE_SIZE; y++)
+            maze[x][y].distance = UINT8_MAX;
+
+    // Center 2x2 goal cells (16x16 maze)
+    maze[7][7].distance = 0;
+    maze[7][8].distance = 0;
+    maze[8][7].distance = 0;
+    maze[8][8].distance = 0;
+
+    uint8_t updated = 1;
+    while (updated)
+    {
+        updated = 0;
+
+        for (int x = 0; x < MAZE_SIZE; x++)
+        {
+            for (int y = 0; y < MAZE_SIZE; y++)
+            {
+                if (!maze[x][y].visited)
+                    continue;
+
+                uint8_t curDist = maze[x][y].distance;
+
+                // UP (y + 1)
+                if (y < MAZE_SIZE - 1 &&
+                    !maze[x][y].walls.up &&
+                    maze[x][y + 1].visited &&
+                    maze[x][y + 1].distance + 1 < curDist)
+                {
+                    maze[x][y].distance = maze[x][y + 1].distance + 1;
+                    updated = 1;
+                }
+
+                // RIGHT (x + 1)
+                if (x < MAZE_SIZE - 1 &&
+                    !maze[x][y].walls.right &&
+                    maze[x + 1][y].visited &&
+                    maze[x + 1][y].distance + 1 < maze[x][y].distance)
+                {
+                    maze[x][y].distance = maze[x + 1][y].distance + 1;
+                    updated = 1;
+                }
+
+                // DOWN (y - 1)
+                if (y > 0 &&
+                    !maze[x][y].walls.down &&
+                    maze[x][y - 1].visited &&
+                    maze[x][y - 1].distance + 1 < maze[x][y].distance)
+                {
+                    maze[x][y].distance = maze[x][y - 1].distance + 1;
+                    updated = 1;
+                }
+
+                // LEFT (x - 1)
+                if (x > 0 &&
+                    !maze[x][y].walls.left &&
+                    maze[x - 1][y].visited &&
+                    maze[x - 1][y].distance + 1 < maze[x][y].distance)
+                {
+                    maze[x][y].distance = maze[x - 1][y].distance + 1;
+                    updated = 1;
+                }
+            }
+        }
+    }
+}
+
+
+
+
+
+
+/*
+void FloodFillSearch(uint8_t goal_x, uint8_t goal_y) {
+    while (robot_x != goal_x || robot_y != goal_y) {
+        // Read current cell walls
+        CellWalls walls = ReadCurrentCellWalls();
+        UpdateWalls(robot_x, robot_y, walls);
+        maze[robot_x][robot_y].visited = 1;
+
+        // Update flood-fill distances
+        UpdateFloodValues(goal_x, goal_y);
+
+        // Choose next direction
+        Direction next_dir = ChooseNextDirection();
+
+        // Turn if necessary
+        if (robot_dir != next_dir) TurnRobot(next_dir);
+        robot_dir = next_dir;
+
+        // Move forward until junction / open cell
+        GoResult r = GoUntilNonDeadWall(walls, robot_dir);
+
+        // Update robot coordinates
+        switch (robot_dir) {
+            case UP:    robot_y += r.cells_passed; break;
+            case DOWN:  robot_y -= r.cells_passed; break;
+            case RIGHT: robot_x += r.cells_passed; break;
+            case LEFT:  robot_x -= r.cells_passed; break;
+        }
+
+        // Update last cell walls
+        UpdateWalls(robot_x, robot_y, r.last_cell_walls);
+        maze[robot_x][robot_y].visited = 1;
+    }
+}
+*/
+
+/* USER CODE END 4 */
+
+/**
+  * @brief  This function is executed in case of error occurrence.
+  * @retval None
+  */
+void Error_Handler(void)
+{
+  /* USER CODE BEGIN Error_Handler_Debug */
+  /* User can add his own implementation to report the HAL error return state */
+  __disable_irq();
+  while (1)
+  {
+  }
+  /* USER CODE END Error_Handler_Debug */
+}
+
+#ifdef  USE_FULL_ASSERT
+/**
+  * @brief  Reports the name of the source file and the source line number
+  *         where the assert_param error has occurred.
+  * @param  file: pointer to the source file name
+  * @param  line: assert_param error line source number
+  * @retval None
+  */
+void assert_failed(uint8_t *file, uint32_t line)
+{
+  /* USER CODE BEGIN 6 */
+  /* User can add his own implementation to report the file name and line number,
+     ex: printf("Wrong parameters value: file %s on line %d\r\n", file, line) */
+  /* USER CODE END 6 */
+}
+#endif /* USE_FULL_ASSERT */

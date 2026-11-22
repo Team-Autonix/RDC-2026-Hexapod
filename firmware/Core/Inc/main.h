@@ -64,6 +64,9 @@ void LineSensor_RequestAnalog(UART_HandleTypeDef *huart);
 void ParseAnalog(char *msg, uint16_t values[8]);
 float Calculate_Line_Error(void);
 uint8_t Is_Junction_Detected_Analog(void);
+void Task1_new_Run(void);
+uint8_t Walk_To_Next_Junction_with_contineous_detections();
+void Gait_Init_new(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/

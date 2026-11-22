@@ -325,6 +325,9 @@ int main(void)
 
   uint8_t exit_idle_mode = 0;
 
+	Gait_Init_new();
+
+
   while (!exit_idle_mode) {
 
       Update_Sensors();
@@ -388,14 +391,14 @@ int main(void)
 
               if (i == 3) {
             	  HAL_Delay(300);
-            	  Task1_Run();
+            	  Task1_new_Run();
 
 
             	  //Gait_Turn_Left_90();
             	  //HAL_Delay(500);
             	  //Gait_Turn_Right_90();
-            	  HAL_Delay(500);
-            	  Task1_Run();
+            	  // HAL_Delay(500);
+            	  // Task1_Run();
             	  /*
             	  while (1)
             	  {
@@ -826,44 +829,230 @@ void Smooth_Move(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t 
     }
 }
 
-uint8_t Smooth_Move_with_detections(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t count, int16_t steps, int32_t step_delay_ms)
+void Smooth_Move_new(int8_t *channels,
+                     int16_t *from_vals,
+                     int16_t *to_vals,
+                     int8_t count,
+                     int16_t step_size,
+                     int32_t step_delay_ms)
 {
-    for (int16_t i = 1; i <= steps; i++)
+    if (count <= 0 || step_size <= 0)
     {
+        return;
+    }
+
+    int32_t step_val = (int32_t)step_size;
+    int32_t max_steps = 0;
+
+    // Find the maximum number of steps needed across all channels
+    for (int8_t ch = 0; ch < count; ch++)
+    {
+        int32_t diff = (int32_t)to_vals[ch] - (int32_t)from_vals[ch];
+        int32_t dist = (diff >= 0) ? diff : -diff;
+
+        // Ceiling division: (dist + step_val - 1) / step_val
+        int32_t ch_steps = (dist + step_val - 1) / step_val;
+        if (ch_steps > max_steps)
+        {
+            max_steps = ch_steps;
+        }
+    }
+
+    for (int32_t i = 1; i <= max_steps; i++)
+    {
+        int32_t delta_mag = i * step_val;
+
         for (int8_t ch = 0; ch < count; ch++)
         {
-            int32_t current_val = (int32_t)from_vals[ch] + (((int32_t)to_vals[ch] - (int32_t)from_vals[ch]) * i) / steps;
+            int32_t start_val  = (int32_t)from_vals[ch];
+            int32_t target_val = (int32_t)to_vals[ch];
+            int32_t diff       = target_val - start_val;
+            int32_t current_val;
+
+            if (diff > 0)
+            {
+                current_val = start_val + delta_mag;
+                if (current_val > target_val)
+                {
+                    current_val = target_val;
+                }
+            }
+            else if (diff < 0)
+            {
+                current_val = start_val - delta_mag;
+                if (current_val < target_val)
+                {
+                    current_val = target_val;
+                }
+            }
+            else
+            {
+                current_val = target_val;
+            }
+
             PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)current_val);
             pwm_last[channels[ch]] = (int16_t)current_val;
         }
-        if (Is_Junction_Detected_Analog()) {
+
+        Delay_With_Yaw(step_delay_ms);
+    }
+}
+
+
+uint8_t Smooth_Move_with_detections(int8_t *channels,
+                                    int16_t *from_vals,
+                                    int16_t *to_vals,
+                                    int8_t count,
+                                    int16_t step_size,
+                                    int32_t step_delay_ms)
+{
+    if (count <= 0 || step_size <= 0)
+    {
+        return 0;
+    }
+
+    int32_t step_val = (int32_t)step_size;
+    int32_t max_steps = 0;
+
+    // Find the maximum number of steps needed across all channels
+    for (int8_t ch = 0; ch < count; ch++)
+    {
+        int32_t diff = (int32_t)to_vals[ch] - (int32_t)from_vals[ch];
+        int32_t dist = (diff >= 0) ? diff : -diff;
+
+        // Ceiling division so partial remainder still reaches target
+        int32_t ch_steps = (dist + step_val - 1) / step_val;
+        if (ch_steps > max_steps)
+        {
+            max_steps = ch_steps;
+        }
+    }
+
+    for (int32_t i = 1; i <= max_steps; i++)
+    {
+        int32_t delta_mag = i * step_val;
+
+        for (int8_t ch = 0; ch < count; ch++)
+        {
+            int32_t start_val  = (int32_t)from_vals[ch];
+            int32_t target_val = (int32_t)to_vals[ch];
+            int32_t diff       = target_val - start_val;
+            int32_t current_val;
+
+            if (diff > 0)
+            {
+                current_val = start_val + delta_mag;
+                if (current_val > target_val)
+                {
+                    current_val = target_val;
+                }
+            }
+            else if (diff < 0)
+            {
+                current_val = start_val - delta_mag;
+                if (current_val < target_val)
+                {
+                    current_val = target_val;
+                }
+            }
+            else
+            {
+                current_val = target_val;
+            }
+
+            PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)current_val);
+            pwm_last[channels[ch]] = (int16_t)current_val;
+        }
+
+        if (Is_Junction_Detected_Analog())
+        {
             printf("Junction detected: \r\n");
             return 1;
         }
-        Delay_With_Yaw(step_delay_ms);
 
+        Delay_With_Yaw(step_delay_ms);
     }
+
     return 0;
 }
 
-uint8_t Smooth_Move_with_counting(int8_t *channels, int16_t *from_vals, int16_t *to_vals, int8_t count, int16_t steps, int32_t step_delay_ms)
+
+
+uint8_t Smooth_Move_with_counting(int8_t *channels,
+                                  int16_t *from_vals,
+                                  int16_t *to_vals,
+                                  int8_t count,
+                                  int16_t step_size,
+                                  int32_t step_delay_ms)
 {
-    for (int16_t i = 1; i <= steps; i++)
+    if (count <= 0 || step_size <= 0)
     {
+        return 0;
+    }
+
+    int32_t step_val = (int32_t)step_size;
+    int32_t max_steps = 0;
+
+    // Find the maximum number of steps needed across all channels
+    for (int8_t ch = 0; ch < count; ch++)
+    {
+        int32_t diff = (int32_t)to_vals[ch] - (int32_t)from_vals[ch];
+        int32_t dist = (diff >= 0) ? diff : -diff;
+
+        // Ceiling division so partial remainder still reaches target
+        int32_t ch_steps = (dist + step_val - 1) / step_val;
+        if (ch_steps > max_steps)
+        {
+            max_steps = ch_steps;
+        }
+    }
+
+    for (int32_t i = 1; i <= max_steps; i++)
+    {
+        int32_t delta_mag = i * step_val;
+
         for (int8_t ch = 0; ch < count; ch++)
         {
-            int32_t current_val = (int32_t)from_vals[ch] + (((int32_t)to_vals[ch] - (int32_t)from_vals[ch]) * i) / steps;
+            int32_t start_val  = (int32_t)from_vals[ch];
+            int32_t target_val = (int32_t)to_vals[ch];
+            int32_t diff       = target_val - start_val;
+            int32_t current_val;
+
+            if (diff > 0)
+            {
+                current_val = start_val + delta_mag;
+                if (current_val > target_val)
+                {
+                    current_val = target_val;
+                }
+            }
+            else if (diff < 0)
+            {
+                current_val = start_val - delta_mag;
+                if (current_val < target_val)
+                {
+                    current_val = target_val;
+                }
+            }
+            else
+            {
+                current_val = target_val;
+            }
+
             PCA9685_SetPWM(&hi2c2, (uint8_t)channels[ch], 0, (uint16_t)current_val);
             pwm_last[channels[ch]] = (int16_t)current_val;
         }
-        if (step_count > target_step_count) {
+
+        if (step_count > target_step_count)
+        {
             printf("count satisfied:\r\n");
             return 1;
         }
-        Delay_With_Yaw(step_delay_ms);
-        step_count ++;
 
+        Delay_With_Yaw(step_delay_ms);
+        step_count++;
     }
+
     return 0;
 }
 
@@ -936,6 +1125,74 @@ void Gait_Init(void)
     HAL_Delay(500);
 }
 
+void Gait_Init_new(void)
+{
+   // pos1: Tripod A (CH1, CH5, CH3) moves FORWARD | Tripod B (CH6, CH2, CH4) moves BACKWARD
+    swing_pos1[0] = swing_neutral[0] - SWING_OFFSET; // CH1 (Tripod A - Fwd):  490 - 40
+    swing_pos1[1] = swing_neutral[1] + SWING_OFFSET+5; // CH5 (Tripod A - Fwd):  375 + 40
+    swing_pos1[2] = swing_neutral[2] - SWING_OFFSET; // CH3 (Tripod A - Fwd):  270 - 40
+    swing_pos1[3] = swing_neutral[3] - SWING_OFFSET; // CH6 (Tripod B - Back): 300 - 40
+    swing_pos1[4] = swing_neutral[4] + SWING_OFFSET; // CH2 (Tripod B - Back): 375 + 40
+    swing_pos1[5] = swing_neutral[5] - SWING_OFFSET; // CH4 (Tripod B - Back): 490 - 40
+
+    // pos2: Tripod A (CH1, CH5, CH3) moves BACKWARD | Tripod B (CH6, CH2, CH4) moves FORWARD
+    swing_pos2[0] = swing_neutral[0] + SWING_OFFSET; // CH1 (Tripod A - Back): 490 + 40
+    swing_pos2[1] = swing_neutral[1] - SWING_OFFSET-5; // CH5 (Tripod A - Back): 375 - 40
+    swing_pos2[2] = swing_neutral[2] + SWING_OFFSET; // CH3 (Tripod A - Back): 270 + 40
+    swing_pos2[3] = swing_neutral[3] + SWING_OFFSET; // CH6 (Tripod B - Fwd):  300 + 40
+    swing_pos2[4] = swing_neutral[4] - SWING_OFFSET; // CH2 (Tripod B - Fwd):  375 - 40
+    swing_pos2[5] = swing_neutral[5] + SWING_OFFSET; // CH4 (Tripod B - Fwd):  490 + 40
+
+    /* --- Turn Right Configurations --- */
+    // Left side legs push backward / swing forward, Right side legs push forward / swing backward
+    // Pos 1: Tripod A in air, Tripod B on ground
+    turnR_pos1[0] = swing_neutral[0] - SWING_OFFSET; // CH1 (Left Front - A):  Fwd
+    turnR_pos1[1] = swing_neutral[1] - SWING_OFFSET; // CH5 (Right Mid - A):   Back
+    turnR_pos1[2] = swing_neutral[2] - SWING_OFFSET; // CH3 (Left Rear - A):   Fwd
+    turnR_pos1[3] = swing_neutral[3] + SWING_OFFSET; // CH6 (Right Front - B): Fwd
+    turnR_pos1[4] = swing_neutral[4] + SWING_OFFSET; // CH2 (Left Mid - B):    Back
+    turnR_pos1[5] = swing_neutral[5] + SWING_OFFSET; // CH4 (Right Rear - B):  Fwd
+
+    // Pos 2: Inverse of Pos 1
+    turnR_pos2[0] = swing_neutral[0] + SWING_OFFSET; // CH1: Back
+    turnR_pos2[1] = swing_neutral[1] + SWING_OFFSET; // CH5: Fwd
+    turnR_pos2[2] = swing_neutral[2] + SWING_OFFSET; // CH3: Back
+    turnR_pos2[3] = swing_neutral[3] - SWING_OFFSET; // CH6: Back
+    turnR_pos2[4] = swing_neutral[4] - SWING_OFFSET; // CH2: Fwd
+    turnR_pos2[5] = swing_neutral[5] - SWING_OFFSET; // CH4: Back
+
+    // Pos 1: Tripod A in air, Tripod B on ground
+    turnL_pos1[0] = swing_neutral[0] + SWING_OFFSET; // CH1 (Left Front - A):  Back
+    turnL_pos1[1] = swing_neutral[1] + SWING_OFFSET; // CH5 (Right Mid - A):   Fwd
+    turnL_pos1[2] = swing_neutral[2] + SWING_OFFSET; // CH3 (Left Rear - A):   Back
+    turnL_pos1[3] = swing_neutral[3] - SWING_OFFSET; // CH6 (Right Front - B): Back
+    turnL_pos1[4] = swing_neutral[4] - SWING_OFFSET; // CH2 (Left Mid - B):    Fwd
+    turnL_pos1[5] = swing_neutral[5] - SWING_OFFSET; // CH4 (Right Rear - B):  Back
+
+    // Pos 2: Inverse of Pos 1
+    turnL_pos2[0] = swing_neutral[0] - SWING_OFFSET; // CH1: Fwd
+    turnL_pos2[1] = swing_neutral[1] - SWING_OFFSET; // CH5: Back
+    turnL_pos2[2] = swing_neutral[2] - SWING_OFFSET; // CH3: Fwd
+    turnL_pos2[3] = swing_neutral[3] + SWING_OFFSET; // CH6: Fwd
+    turnL_pos2[4] = swing_neutral[4] + SWING_OFFSET; // CH2: Back
+    turnL_pos2[5] = swing_neutral[5] + SWING_OFFSET; // CH4: Fwd
+
+    // Set all horizontal servos to calibrated neutral
+    for (int8_t i = 0; i < 6; i++) {
+        PCA9685_SetPWM(&hi2c2, (uint8_t)swing_channels[i], 0, (uint16_t)swing_neutral[i]);
+    }
+
+    // Initial stance: Tripod A lifted in air (250), Tripod B planted on ground (375)
+    for (int8_t i = 0; i < 3; i++) {
+        PCA9685_SetPWM(&hi2c2, (uint8_t)vertA_channels[i], 0, (uint16_t)vertA_down[i]);   // 250 (UP)
+        PCA9685_SetPWM(&hi2c2, (uint8_t)vertB_channels[i], 0, (uint16_t)vertB_down[i]); // 375 (DOWN)
+    }
+
+    for (int8_t i = 0; i < 6; i++) {
+        pwm_last[swing_channels[i]] = swing_neutral[i];
+    }
+    HAL_Delay(500);
+}
 
 
 void I2C_Scan(I2C_HandleTypeDef *hi2c)
@@ -1369,6 +1626,9 @@ static uint8_t Smooth_Move_Turn(int8_t *channels, int16_t *from_vals, int16_t *t
 }
 
 
+
+
+
 // Repeats the turn gait until the yaw has changed by angle_deg (+ = left, - = right)
 static void Turn_Run(int16_t *pos1, int16_t *pos2, float angle_deg)
 {
@@ -1663,7 +1923,7 @@ bool Is_cylinder_detected(void)
 
         return true;
     }
-     printf("dist: %.2f\r\n", dist);
+     // printf("dist: %.2f\r\n", dist);
     return false;
 }
 
@@ -2018,65 +2278,84 @@ static uint8_t Walk_To_Next_Junction(Point target, uint8_t check_cylinder)
     }
 }
 
-static uint8_t Walk_To_Next_Junction_with_contineous_detections(Point target, uint8_t check_cylinder)
+uint8_t Walk_To_Next_Junction_with_contineous_detections()
 {
-	printf("WALK to (%d,%d)\r\n", target.x, target.y);
+	printf("WALK start\r\n");
 	uint8_t comming_to_junction = 1;
+
+	Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+	Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+
     while(comming_to_junction){
     	int16_t start[6];
     	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-    	if(Smooth_Move_with_detections(swing_channels, start, swing_pos1, 6, 70, 10) == 1){
+    	if(Smooth_Move_with_detections(swing_channels, start, swing_pos1, 6, 1, 10) == 1){
     		break_phase = 1;
     		break;
     	}
     	HAL_Delay(50);
-    	Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 5);
-    	Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 5);
+    	Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
     	HAL_Delay(50);
-    	if(Smooth_Move_with_detections(swing_channels, swing_pos1, swing_pos2, 6, 70, 10) == 1){
+    	Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
+    	HAL_Delay(50);
+    	if(Smooth_Move_with_detections(swing_channels, swing_pos1, swing_pos2, 6, 1, 10) == 1){
     		break_phase = 2;
-    	     break;
+    	    break;
     	}
     	HAL_Delay(50);
-    	Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 5);
-    	Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 5);
+    	Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+    	HAL_Delay(50);
+    	Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
     	HAL_Delay(50);
 
     }
+    printf("junction_detected\r\n");
 
     uint8_t passing_the_junction = 1;
     while(passing_the_junction){
         int16_t start[6];
         step_count = 0;
-        target_step_count = 2000;
+        target_step_count = 100;
         if(break_phase == 1){
         	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-        	        if(Smooth_Move_with_counting(swing_channels, start, swing_pos1, 6, 70, 10) == 1){
+        	        if(Smooth_Move_with_counting(swing_channels, start, swing_pos1, 6, 1, 10) == 1){
         	        	        break_phase = 1;
         	        			break;
         	        	}
 
         	        	HAL_Delay(50);
-        	        	Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 5);
-        	        	Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 5);
+        	        	Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+        	        	HAL_Delay(50);
+        	        	Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
         	        	HAL_Delay(50);
         	        	break_phase = 2;
 
         }
         if(break_phase == 2){
         	for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-        	if(Smooth_Move_with_counting(swing_channels, start, swing_pos2, 6, 70, 10) == 1){
+        	if(Smooth_Move_with_counting(swing_channels, start, swing_pos2, 6, 1, 10) == 1){
         		break_phase = 2;
         	     break;
         	}
         	HAL_Delay(50);
-        	Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 5);
-        	Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 5);
+        	Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+        	HAL_Delay(50);
+        	Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
         	HAL_Delay(50);
         	break_phase = 1;
         }
 
     }
+    printf("came to center\r\n");
+
+    int16_t start[6];
+    for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+    Smooth_Move_new(swing_channels, start, swing_neutral, 6, 1, 10);
+    HAL_Delay(50);
+    Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+
+    printf("came to neutral\r\n");
+
     return 0;
 
 
@@ -2156,6 +2435,13 @@ void Task1_Run(void)
         float err = Calculate_Line_Error();
         Line_Follow_Step(err);
     }
+}
+
+void Task1_new_Run(void)
+{
+	Gait_Init_new();
+	Walk_To_Next_Junction_with_contineous_detections();
+
 }
 
 
