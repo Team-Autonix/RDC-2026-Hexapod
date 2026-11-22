@@ -103,7 +103,7 @@ static void MX_USART6_UART_Init(void);
 static void MX_I2C3_Init(void);
 /* USER CODE BEGIN PFP */
 void Check_Color_And_Turn(const char* target_color);
-//bool Is_cylinder_detected(void);
+bool Is_cylinder_detected(void);
 void Gait_Turn_Proportional(float line_error);
 void Line_Follow_Step(float line_error);
 uint8_t Button_UpdateMulti(uint8_t idx);
@@ -418,8 +418,8 @@ int main(void)
   uint8_t exit_idle_mode = 0;
 
 	Gait_Init_new();
-
-	 Dev->I2cDevAddr = 0x30;
+/*
+	 Dev->I2cDevAddr = 0x38;
 	 VL53L0X_StartMeasurement(Dev);
 
 	 while(1){
@@ -437,7 +437,7 @@ int main(void)
 		 }
 	 }
 
-
+*/
 
   while (!exit_idle_mode) {
 
@@ -455,14 +455,14 @@ int main(void)
 
               if (i == 1) {
 
-                    printf("Button 1 pressed - Checking color...\r\n");
-                    HAL_Delay(300); // debounce button press
+                   // printf("Button 1 pressed - Checking color...\r\n");
+                   // HAL_Delay(300); // debounce button press
 
                     // Change "RED" to "GREEN" or "BLUE" depending on your target color
-                    Check_Color_And_Turn("RED");
+                    //Check_Color_And_Turn("RED");
 
                     HAL_Delay(300); // prevent accidental double trigger
-                  /*printf("Button 1 pressed - color mode ON\r\n");
+                 printf("Button 1 pressed - color mode ON\r\n");
                   HAL_Delay(300);                       // debounce the entry press
 
                   while (1) {
@@ -481,7 +481,7 @@ int main(void)
                           printf("read error\r\n");
                       }
                       HAL_Delay(200);
-                  }*/
+                  }
               }
                 if (i == 2) {
                     printf("Button 2 pressed - distance mode ON\r\n");
@@ -2031,6 +2031,26 @@ float Get_Yaw_Continuously(void)
  * @brief Checks if a cylinder/obstacle is within 10 cm (100 mm) of the VL53L0X sensor.
  * @return true if obstacle detected (<= 100 mm), false otherwise.
  */
+bool Is_cylinder_detected(void)
+{
+    uint8_t ready = 0;
+    VL53L0X_RangingMeasurementData_t data;
+
+    Dev->I2cDevAddr = 0x32;   // the sensor you want to read
+
+    VL53L0X_GetMeasurementDataReady(Dev, &ready);
+    if (!ready) return false;
+
+    VL53L0X_GetRangingMeasurementData(Dev, &data);
+    VL53L0X_ClearInterruptMask(Dev, 0);
+
+    if (data.RangeStatus != 0) return false;   // invalid reading
+
+    int32_t dist = (int32_t)data.RangeMilliMeter - 40;
+    if (dist < 0) dist = 0;
+
+    return (dist <= 100);
+}
 /*
 bool Is_cylinder_detected(void)
 {
@@ -2248,9 +2268,9 @@ void Task1_Run(void)
 
 
 // External functions implemented elsewhere
-extern void Gait_Turn_Left_90(void);
-extern void Gait_Turn_Right_90(void);
-extern uint8_t Is_Cylinder_Detected(void); // Returns 1 if cylinder is in front
+//extern void Gait_Turn_Left_90(void);
+//extern void Gait_Turn_Right_90(void);
+//extern uint8_t Is_Cylinder_Detected(void); // Returns 1 if cylinder is in front
 //extern void Grab_Ball_And_Store(void);     // Reads color, grabs & stores ball
 
 // Returns 1 when the IR bar crosses a junction (T or +)
