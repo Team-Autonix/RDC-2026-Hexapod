@@ -284,6 +284,9 @@ int16_t turnR_pos2[6];
 float target_yaw = 0.0f;
 float YAW_KP = 5.0f;
 
+// Light_on_the_Front_Col();
+// Light_off_the_Front_Col();
+
 /* USER CODE END 0 */
 
 /**
@@ -2758,6 +2761,16 @@ void Task1_Run(void)
         float err = Calculate_Line_Error();
         Line_Follow_Step(err);
     }
+}
+
+void Light_on_the_Front_Col(void)
+{
+	PCF8575_WriteAll(&pcf, 0x103E);
+}
+
+void Light_off_the_Front_Col(void)
+{
+	PCF8575_WriteAll(&pcf, 0x003E);
 }
 
 
