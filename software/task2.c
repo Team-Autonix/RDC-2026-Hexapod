@@ -8,17 +8,20 @@ void Task2_Run(void) {
     int16_t box_appearing_count = 0;
 
     // --- Phase 1: Follow right wall until wall ends ---
-    float right_distance = Read_ToF(2);
-    float right_wall_setpoint = right_distance;
+    Dev->I2cDevAddr = 0x32;
+    VL53L0X_StartMeasurement(Dev);
+    int16_t right_distance = Read_VL53L0X_mm(0x32, 60, 1);
+    float right_wall_setpoint = (float)right_distance;
+    printf("Initial right setpoint: %.1f mm\r\n", right_wall_setpoint);
 
     while (1) {
-        right_distance = Read_ToF(2);
+        right_distance = Read_VL53L0X_mm(0x32, right_distance, 0);
         float wall_error = right_distance - right_wall_setpoint;
 
         if (fabsf(wall_error) <= WALL_DEADBAND) {
             Gait_Step_Forward();
         } else {
-            Gait_Turn_Proportional(wall_error);
+            Gait_Turn_Proportional_Wall(wall_error, 0x32, right_wall_setpoint);
         }
 
         if (right_distance > OVERSHOOT_THRESHOLD) {
@@ -31,19 +34,24 @@ void Task2_Run(void) {
         }
     }
 
+    while (1) {
+        // Test stop after Phase 1
+    }
+
     // --- Phase 2: Follow left wall until wall ends ---
-    float left_distance = Read_ToF(1);
-    float left_wall_setpoint = left_distance;
+    Dev->I2cDevAddr = 0x38;
+    VL53L0X_StartMeasurement(Dev);
+    int16_t left_distance = Read_VL53L0X_mm(0x38, 60, 1);
+    float left_wall_setpoint = (float)left_distance;
 
     while (1) {
-        left_distance = Read_ToF(1);
+        left_distance = Read_VL53L0X_mm(0x38, left_distance, 0);
         float wall_error = left_distance - left_wall_setpoint;
 
         if (fabsf(wall_error) <= WALL_DEADBAND) {
             Gait_Step_Forward();
         } else {
-            // Check sign convention: left wall error may need opposite turn sign
-            Gait_Turn_Proportional(-wall_error);
+            Gait_Turn_Proportional_Wall(-wall_error, 0x38, left_wall_setpoint);
         }
 
         if (left_distance > OVERSHOOT_THRESHOLD) {
@@ -57,8 +65,12 @@ void Task2_Run(void) {
     }
 
     // --- Phase 3: Advance until box is detected in front ---
+    Dev->I2cDevAddr = 0x30;
+    VL53L0X_StartMeasurement(Dev);
+    int16_t front_distance = 500;
+
     while (1) {
-        float front_distance = Read_ToF(0);
+        front_distance = Read_VL53L0X_mm(0x30, front_distance, 0);
         Gait_Step_Forward();
 
         if (front_distance < BOX_THRESHOLD) {

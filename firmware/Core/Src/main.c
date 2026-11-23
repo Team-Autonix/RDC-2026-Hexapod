@@ -58,7 +58,7 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
- I2C_HandleTypeDef hi2c1;
+I2C_HandleTypeDef hi2c1;
 I2C_HandleTypeDef hi2c2;
 I2C_HandleTypeDef hi2c3;
 
@@ -102,8 +102,10 @@ static void MX_USART2_UART_Init(void);
 static void MX_USART6_UART_Init(void);
 static void MX_I2C3_Init(void);
 /* USER CODE BEGIN PFP */
+
+void Button1_Color_And_Wall_Sequence(const char* target_color);
 void Check_Color_And_Turn(const char* target_color);
-bool Is_cylinder_detected(void);
+uint8_t Is_Cylinder_Detected(void);
 void Gait_Turn_Proportional(float line_error);
 void Line_Follow_Step(float line_error);
 uint8_t Button_UpdateMulti(uint8_t idx);
@@ -120,6 +122,7 @@ float Get_Yaw_Continuously(void);
 void Get_the_ball(void);
 void Drop_the_ball(void);
 void Gait_Step_Forward_With_Yaw(void);
+static float Calibrate_Side_Offset(uint8_t front_addr, uint8_t rear_addr);
 static void Delay_With_Yaw(uint32_t ms);
 float Yaw_GetError(void);
 void Gait_Turn_Proportional_Yaw(float yaw_error);
@@ -132,10 +135,14 @@ static uint8_t Turn_Done(float start_err);
 static uint8_t Smooth_Move_Turn(int8_t *channels, int16_t *from_vals, int16_t *to_vals,
                                 int8_t count, int16_t steps, int32_t step_delay_ms, float start_err);
 static void Turn_Run(int16_t *pos1, int16_t *pos2, float angle_deg);
-uint8_t Is_Cylinder_Detected(void)
-{
-    return 0; // Always returns 0 so the robot completes the full yellow S-path
-}
+int16_t Read_ToF(uint8_t addr);
+void Gait_Turn_Proportional_Wall(float wall_error, uint8_t tof_addr, float setpoint);
+void Gait_Turn_Small_Step(int8_t turn_dir);
+void Gait_Turn_Proportional_Wall_Dual(float wall_error, uint8_t front_addr, uint8_t rear_addr, float setpoint, int8_t side_sign);
+//uint8_t Is_Cylinder_Detected(void)
+//{
+//    return 0; // Always returns 0 so the robot completes the full yellow S-path
+//}
 #define LINE_THRESHOLD  500       // tune: analog value that separates line / floor
 #define LINE_IS_HIGH       0      // 1 = line gives HIGH values, 0 = line gives LOW values
 #define JUNCTION_MIN_ACTIVE 5     // sensors that must see the line
@@ -172,9 +179,9 @@ void LidarInit() {
 }
 
 
-#define LINE_DEADBAND     6.0f    // |error| below this -> walk straight
+#define LINE_DEADBAND     2.5f    // |error| below this -> walk straight
 #define TURN_GAIN         0.25f   // scale per unit of error (full turn at ~ deadband + 20)
-#define TURN_MIN_SCALE    0.40f   // smallest turn amplitude once outside the deadband
+#define TURN_MIN_SCALE    0.30f   // smallest turn amplitude once outside the deadband
 #define TURN_DIR          -1       // flip to -1 if the robot turns the wrong way
 
 #define YAW_DEADBAND     6.0f    // |error| below this -> walk straight (degrees)
@@ -182,7 +189,11 @@ void LidarInit() {
 #define YAW_TURN_MIN     0.30f   // smallest turn amplitude once outside the deadband
 #define YAW_DIR          1       // change to -1 if it turns the wrong way
 
-#define WALL_DEADBAND 10.0f
+// --- Wall Following Tuning Constants (place in USER CODE BEGIN 0) ---
+#define WALL_DEADBAND       8.0f   // +/- 10 mm tolerance around setpoint
+#define WALL_TURN_GAIN      0.3f  // 0.015 * 60 mm error = 0.90 scale
+#define WALL_TURN_MIN_SCALE 0.25f   // minimum turn amplitude
+#define WALL_TURN_DIR       1       // flip to -1 if right-wall error turns the wrong way
 
 #define ICM_ADDR (0x69 << 1)
 
@@ -424,7 +435,7 @@ int main(void)
 
 	Gait_Init_new();
 /*
-	 Dev->I2cDevAddr = 0x38;
+	 Dev->I2cDevAddr = 0x30;
 	 VL53L0X_StartMeasurement(Dev);
 
 	 while(1){
@@ -441,8 +452,8 @@ int main(void)
 
 		 }
 	 }
-
 */
+
 
   while (!exit_idle_mode) {
 
@@ -459,6 +470,11 @@ int main(void)
               }
 
               if (i == 1) {
+
+            	  Button1_Color_And_Wall_Sequence("GREEN");
+            	  while(1){
+
+            	  }
 
             	  Light_on_the_Front_Col();
 
@@ -504,6 +520,7 @@ int main(void)
                     printf("Button 2 pressed - distance mode ON\r\n");
                     HAL_Delay(300); // debounce the entry press
 
+
                     while (1) {
                         // press button 2 or 1 again -> leave this mode
                         if (Button_UpdateMulti(2) || Button_UpdateMulti(1)) {
@@ -512,7 +529,7 @@ int main(void)
                             break;
                         }
 
-                        if (Is_cylinder_detected()) {
+                        if (Is_Cylinder_Detected()) {
                             printf("there is a obstacle\r\n");
                             // e.g., Get_the_ball();
                         } else {
@@ -526,7 +543,18 @@ int main(void)
 
 
               if (i == 3) {
+
+            	  // Start continuous ranging on all 4 side sensors once before the loop
+
+            	  Task2_Run();
+
+            	  while(1){
+            	  }
+
+                  Dev->I2cDevAddr = 0x30;
+                  VL53L0X_StartMeasurement(Dev);
             	  HAL_Delay(300);
+
             	  Task1_Run();
 
 
@@ -586,37 +614,65 @@ int main(void)
 //	  PCA9685_SetPWM(&hi2c2, 12, 0, 275);
 //
 //	  HAL_Delay(2000);
+	  DISPLAY("TASK", "MODE");
 
       for (uint8_t i = 0; i < 4; i++) {
           if (Button_UpdateMulti(i)) {
               if (i == 0) {
-            	  printf("Button 0 second pressed\r\n");
+            	  DISPLAY("FROM","TASK 1");
             	  HAL_Delay(1000);
 
-            	  target_yaw = ICM20602_GetYaw();
-            	  previousTime = HAL_GetTick();
-            	  while (1)
-            	  {
-            	      Gait_Yaw_Step();
-            	  }
-
-            	  while(1){
-            		    Update_Sensors();
-            		    float current_error = Calculate_Line_Error();
-            		    Line_Follow_Step(current_error);
-            	  }
+            	  DISPLAY("TEAM","AUTONIX");
+            	  Task1_Run();
+            	  /*
+            	   *
+            	   *
+            	  HAL_Delay(1000);
+            	  Task2_Run();
+            	  HAL_Delay(1000);
+            	  Task3_Run();
+            	  HAL_Delay(1000);
+            	  Task4_Run();
+            	  HAL_Delay(1000); */
               }
             if(i==1){
-            	printf("Button 1 second pressed\r\n");
-                	Get_the_ball();
-                	HAL_Delay(2000);
-                	Drop_the_ball();
+            	DISPLAY("FROM","TASK 3");
+            	HAL_Delay(1000);
+            	/*
+            	DISPLAY("TEAM","AUTONIX");
+          	    Task3_Run();
+          	    HAL_Delay(1000);
+          	    Task4_Run();
+          	    HAL_Delay(1000);
+          	    */
+
+
             	}
 
             if(i==2){
-            	printf("Button 2 second pressed\r\n");
-            	Gait_Step_Forward();
+            	DISPLAY("FROM","TASK 4");
+            	HAL_Delay(1000);
+            	/*
+            	DISPLAY("TEAM","AUTONIX");
+          	    Task4_Run();
+          	    HAL_Delay(1000);
+          	    */
+
             }
+            if(i==3){
+            	DISPLAY("FROM","TASK 2");
+            	HAL_Delay(1000);
+            	/*
+            	DISPLAY("TEAM","AUTONIX");
+          	    Task2_Run();
+          	    HAL_Delay(1000);
+          	    Task3_Run();
+          	    HAL_Delay(1000);
+          	    Task4_Run();
+          	    HAL_Delay(1000); */
+            }
+
+
           }
 
 
@@ -1366,8 +1422,743 @@ void I2C_Scan(I2C_HandleTypeDef *hi2c)
 
     printf("I2C scan complete\r\n");
 }
+/*
+void Task2_Run(void) {
+    const float BOX_THRESHOLD = 50.0f;
+    const int16_t CONFIRM_COUNT = 0;
+    const float K_DIST = 1.2f;
+    const float WALL_END_THRESHOLD = 600.0f;
+
+    int16_t right_overshoot_count = 0;
+    int16_t left_overshoot_count = 0;
+    int16_t box_appearing_count = 0;
+
+    // --- Phase 1: Follow right wall until wall ends ---
+    Dev->I2cDevAddr = 0x32;
+    VL53L0X_StartMeasurement(Dev);
+    Dev->I2cDevAddr = 0x34;
+    VL53L0X_StartMeasurement(Dev);
+
+    // Wait for first valid sample from both right sensors
+    int16_t r_front = -1;
+    int16_t r_rear  = -1;
+    uint32_t t0 = HAL_GetTick();
+    while ((r_front < 0 || r_rear < 0) && (HAL_GetTick() - t0 < 200)) {
+        if (r_front < 0) r_front = Read_ToF(0x32);
+        if (r_rear  < 0) r_rear  = Read_ToF(0x34);
+        HAL_Delay(5);
+    }
+    if (r_front < 0) r_front = 60;
+    if (r_rear  < 0) r_rear  = 60;
+
+    float right_wall_setpoint = ((float)r_front + (float)r_rear) * 0.5f;
+    printf("Initial right setpoint: %.1f mm\r\n", right_wall_setpoint);
+
+    while (1) {
+        int16_t rf_new = Read_ToF(0x32);
+        int16_t rr_new = Read_ToF(0x34);
+        if (rf_new >= 0) r_front = rf_new;
+        if (rr_new >= 0) r_rear  = rr_new;
+
+        float avg_right = ((float)r_front + (float)r_rear) * 0.5f;
+        float wall_error = ((float)r_front - (float)r_rear) + K_DIST * (avg_right - right_wall_setpoint);
+
+        printf("R_F:%d R_R:%d Avg:%.1f Set:%.1f Err:%.1f\r\n",
+               r_front, r_rear, avg_right, right_wall_setpoint, wall_error);
+
+        if (r_front > WALL_END_THRESHOLD) {
+            break; // Move to Phase 2
+        } else {
+            right_overshoot_count = 0;
+
+            if (fabsf(wall_error) <= WALL_DEADBAND) {
+                Gait_Step_Forward();
+            } else {
+                Gait_Turn_Proportional_Wall_Dual(wall_error, 0x32, 0x34, right_wall_setpoint, 1);
+            }
+        }
+    }
+
+    printf("phase 1 done\r\n");
+
+    // --- Phase 2: Follow left wall until wall ends ---
+    Dev->I2cDevAddr = 0x38;
+    VL53L0X_StartMeasurement(Dev);
+    Dev->I2cDevAddr = 0x36;
+    VL53L0X_StartMeasurement(Dev);
+
+    int16_t l_front = -1;
+    int16_t l_rear  = -1;
+    t0 = HAL_GetTick();
+    while ((l_front < 0 || l_rear < 0) && (HAL_GetTick() - t0 < 200)) {
+        if (l_front < 0) l_front = Read_ToF(0x38);
+        if (l_rear  < 0) l_rear  = Read_ToF(0x36);
+        HAL_Delay(5);
+    }
+    if (l_front < 0) l_front = 60;
+    if (l_rear  < 0) l_rear  = 60;
+
+    float left_wall_setpoint = ((float)l_front + (float)l_rear) * 0.5f;
+    printf("Initial left setpoint: %.1f mm\r\n", left_wall_setpoint);
+
+    while (1) {
+        int16_t lf_new = Read_ToF(0x38);
+        int16_t lr_new = Read_ToF(0x36);
+        if (lf_new >= 0) l_front = lf_new;
+        if (lr_new >= 0) l_rear  = lr_new;
+
+        float avg_left = ((float)l_front + (float)l_rear) * 0.5f;
+        float wall_error = ((float)l_front - (float)l_rear) + K_DIST * (avg_left - left_wall_setpoint);
+
+        printf("L_F:%d L_R:%d Avg:%.1f Set:%.1f Err:%.1f\r\n",
+               l_front, l_rear, avg_left, left_wall_setpoint, wall_error);
+
+        if (l_front > WALL_END_THRESHOLD) {
+            left_overshoot_count++;
+            Gait_Step_Forward();
+            if (left_overshoot_count > CONFIRM_COUNT) {
+                break; // Move to Phase 3
+            }
+        } else {
+            left_overshoot_count = 0;
+
+            if (fabsf(wall_error) <= WALL_DEADBAND) {
+                Gait_Step_Forward();
+            } else {
+                Gait_Turn_Proportional_Wall_Dual(wall_error, 0x38, 0x36, left_wall_setpoint, -1);
+            }
+        }
+    }
+
+    while (1) {
+        printf("phase 2 done\r\n");
+    }
+
+    // --- Phase 3: Advance until box is detected in front ---
+    Dev->I2cDevAddr = 0x30;
+    VL53L0X_StartMeasurement(Dev);
+    int16_t front_distance = 500;
+
+    while (1) {
+        int16_t fd_new = Read_ToF(0x30);
+        if (fd_new >= 0) front_distance = fd_new;
+
+        Gait_Step_Forward();
+
+        if (front_distance < BOX_THRESHOLD) {
+            box_appearing_count++;
+            if (box_appearing_count > CONFIRM_COUNT) {
+                break; // Box confirmed; exit Task2_Run
+            }
+        } else {
+            box_appearing_count = 0;
+        }
+    }
+}
+
+void Task2_Run(void)
+{
+    const float WALL_END_THRESHOLD = 200.0f;
+    const float BOX_THRESHOLD = 50.0f;
+    const int16_t CONFIRM_COUNT = 0;
+
+    int16_t left_overshoot_count = 0;
+    int16_t box_appearing_count = 0;
+
+    // =========================================================
+    // PHASE 1: Follow RIGHT wall (0x32 = Front-Right, 0x34 = Rear-Right)
+    // =========================================================
+    Dev->I2cDevAddr = 0x32;
+    VL53L0X_StartMeasurement(Dev);
+    Dev->I2cDevAddr = 0x34;
+    VL53L0X_StartMeasurement(Dev);
+
+    int16_t r_front = 60;
+    int16_t r_rear  = 60;
+
+    while (1)
+    {
+        int16_t rf_new = Read_ToF(0x32);
+        int16_t rr_new = Read_ToF(0x34);
+        if (rf_new >= 0) r_front = rf_new;
+        if (rr_new >= 0) r_rear  = rr_new;
+
+        printf("R_Front: %d mm | R_Rear: %d mm | Diff: %d\r\n",
+               r_front, r_rear, (r_front - r_rear));
+
+        // 1. Check if right wall ended
+        if ((float)r_front > WALL_END_THRESHOLD) {
+            break;
+        }
+
+        // 2. Use rear-right sensor as reference for front-right sensor
+        if ((float)r_front < ((float)r_rear - WALL_DEADBAND)) {
+            // Front is closer than rear -> turn outward (LEFT = -1)
+            Gait_Turn_Small_Step(-1);
+        }
+        else if ((float)r_front > ((float)r_rear + WALL_DEADBAND)) {
+            // Front is farther than rear -> turn toward right wall (RIGHT = 1)
+            Gait_Turn_Small_Step(1);
+        }
+        else {
+            // Parallel within deadband -> walk straight
+            Gait_Step_Forward();
+        }
+    }
+
+    printf("Phase 1 done!\r\n");
+
+    // =========================================================
+    // PHASE 2: Follow LEFT wall (0x38 = Front-Left, 0x36 = Rear-Left)
+    // =========================================================
+    Dev->I2cDevAddr = 0x38;
+    VL53L0X_StartMeasurement(Dev);
+    Dev->I2cDevAddr = 0x36;
+    VL53L0X_StartMeasurement(Dev);
+
+    int16_t l_front = 60;
+    int16_t l_rear  = 60;
+
+    while (1)
+    {
+        int16_t lf_new = Read_ToF(0x38);
+        int16_t lr_new = Read_ToF(0x36);
+        if (lf_new >= 0) l_front = lf_new;
+        if (lr_new >= 0) l_rear  = lr_new;
+
+        printf("L_Front: %d mm | L_Rear: %d mm | Diff: %d\r\n",
+               l_front, l_rear, (l_front - l_rear));
+
+        // 1. Check if left wall ended
+        if ((float)l_front > WALL_END_THRESHOLD) {
+            left_overshoot_count++;
+            Gait_Step_Forward();
+            if (left_overshoot_count > CONFIRM_COUNT) {
+                break;
+            }
+        }
+        else {
+            left_overshoot_count = 0;
+
+            // 2. Use rear-left sensor as reference for front-left sensor
+            if ((float)l_front < ((float)l_rear - WALL_DEADBAND)) {
+                // Front is closer than rear -> turn outward (RIGHT = 1)
+                Gait_Turn_Small_Step(1);
+            }
+            else if ((float)l_front > ((float)l_rear + WALL_DEADBAND)) {
+                // Front is farther than rear -> turn toward left wall (LEFT = -1)
+                Gait_Turn_Small_Step(-1);
+            }
+            else {
+                // Parallel within deadband -> walk straight
+                Gait_Step_Forward();
+            }
+        }
+    }
+
+    printf("Phase 2 done!\r\n");
+
+    // =========================================================
+    // PHASE 3: Advance until box is detected in front (0x30)
+    // =========================================================
+    Dev->I2cDevAddr = 0x30;
+    VL53L0X_StartMeasurement(Dev);
+    int16_t front_distance = 500;
+
+    while (1)
+    {
+        int16_t val = Read_ToF(0x30);
+        if (val >= 0) front_distance = val;
+
+        Gait_Step_Forward();
+
+        if ((float)front_distance < BOX_THRESHOLD) {
+            box_appearing_count++;
+            if (box_appearing_count > CONFIRM_COUNT) {
+                break;
+            }
+        } else {
+            box_appearing_count = 0;
+        }
+    }
+}
+
+void Task2_Run(void)
+{
+    const float WALL_END_THRESHOLD = 600.0f;
+    const float BOX_THRESHOLD = 50.0f;
+    const int16_t CONFIRM_COUNT = 0;
+
+    int16_t left_overshoot_count = 0;
+    int16_t box_appearing_count = 0;
+
+    // =========================================================
+    // PHASE 1: Follow RIGHT wall (0x32 = Front-Right sensor)
+    // =========================================================
+    Dev->I2cDevAddr = 0x32;
+    VL53L0X_StartMeasurement(Dev);
+
+    int16_t r_front = -1;
+    uint32_t t0 = HAL_GetTick();
+    while (r_front < 0 && (HAL_GetTick() - t0 < 200)) {
+        r_front = Read_ToF(0x32);
+        HAL_Delay(5);
+    }
+    if (r_front < 0) r_front = 60;
+
+    float right_setpoint = (float)r_front;
+    printf("Initial Right Setpoint: %.1f mm\r\n", right_setpoint);
+
+    while (1)
+    {
+        int16_t val = Read_ToF(0x32);
+        if (val >= 0) r_front = val;
+
+        printf("R_Front: %d mm (Setpoint: %.1f)\r\n", r_front, right_setpoint);
+
+        // 1. Check if right wall ended
+        if ((float)r_front > WALL_END_THRESHOLD) {
+            break;
+        }
+
+        // 2. Compare front-right sensor directly against initial setpoint
+        if ((float)r_front < (right_setpoint - WALL_DEADBAND)) {
+            // Too close to right wall -> turn opposite (LEFT = -1)
+            Gait_Turn_Small_Step(-1);
+        }
+        else if ((float)r_front > (right_setpoint + WALL_DEADBAND)) {
+            // Too far from right wall -> turn toward wall (RIGHT = 1)
+            Gait_Turn_Small_Step(1);
+        }
+        else {
+            // Inside deadband -> walk straight
+            Gait_Step_Forward();
+        }
+    }
+
+    printf("Phase 1 done!\r\n");
+
+    // =========================================================
+    // PHASE 2: Follow LEFT wall (0x38 = Front-Left sensor)
+    // =========================================================
+    Dev->I2cDevAddr = 0x38;
+    VL53L0X_StartMeasurement(Dev);
+
+    int16_t l_front = -1;
+    t0 = HAL_GetTick();
+    while (l_front < 0 && (HAL_GetTick() - t0 < 200)) {
+        l_front = Read_ToF(0x38);
+        HAL_Delay(5);
+    }
+    if (l_front < 0) l_front = 60;
+
+    float left_setpoint = (float)l_front;
+    printf("Initial Left Setpoint: %.1f mm\r\n", left_setpoint);
+
+    while (1)
+    {
+        int16_t val = Read_ToF(0x38);
+        if (val >= 0) l_front = val;
+
+        printf("L_Front: %d mm (Setpoint: %.1f)\r\n", l_front, left_setpoint);
+
+        // 1. Check if left wall ended
+        if ((float)l_front > WALL_END_THRESHOLD) {
+            left_overshoot_count++;
+            Gait_Step_Forward();
+            if (left_overshoot_count > CONFIRM_COUNT) {
+                break;
+            }
+        }
+        else {
+            left_overshoot_count = 0;
+
+            // 2. Compare front-left sensor directly against initial setpoint
+            if ((float)l_front < (left_setpoint - WALL_DEADBAND)) {
+                // Too close to left wall -> turn opposite (RIGHT = 1)
+                Gait_Turn_Small_Step(1);
+            }
+            else if ((float)l_front > (left_setpoint + WALL_DEADBAND)) {
+                // Too far from left wall -> turn toward wall (LEFT = -1)
+                Gait_Turn_Small_Step(-1);
+            }
+            else {
+                // Inside deadband -> walk straight
+                Gait_Step_Forward();
+            }
+        }
+    }
+
+    printf("Phase 2 done!\r\n");
+
+    // =========================================================
+    // PHASE 3: Advance until box is detected in front (0x30)
+    // =========================================================
+    Dev->I2cDevAddr = 0x30;
+    VL53L0X_StartMeasurement(Dev);
+    int16_t front_distance = 500;
+
+    while (1)
+    {
+        int16_t val = Read_ToF(0x30);
+        if (val >= 0) front_distance = val;
+
+        Gait_Step_Forward();
+
+        if ((float)front_distance < BOX_THRESHOLD) {
+            box_appearing_count++;
+            if (box_appearing_count > CONFIRM_COUNT) {
+                break;
+            }
+        } else {
+            box_appearing_count = 0;
+        }
+    }
+} */
+
+void Task2_Run(void)
+{
+    const float WALL_END_THRESHOLD = 200.0f;
+    const float BOX_THRESHOLD = 50.0f;
+    const int16_t CONFIRM_COUNT = 0;
+
+    int16_t box_appearing_count = 0;
+
+    // =========================================================
+    // PHASE 1: Follow RIGHT wall (0x32 = Front-Right, 0x34 = Rear-Right)
+    // =========================================================
+    Dev->I2cDevAddr = 0x32;
+    VL53L0X_StartMeasurement(Dev);
+    Dev->I2cDevAddr = 0x34;
+    VL53L0X_StartMeasurement(Dev);
+
+    // Auto-calibrate right sensor offset while stationary & parallel
+    float right_offset = Calibrate_Side_Offset(0x32, 0x34);
+
+    int16_t r_front = 60;
+    int16_t r_rear  = 60;
+
+    while (1)
+    {
+        int16_t rf_new = Read_ToF(0x32);
+        int16_t rr_new = Read_ToF(0x34);
+        if (rf_new >= 0) r_front = rf_new;
+        if (rr_new >= 0) r_rear  = rr_new;
+
+        // Apply auto-calibrated offset to front sensor
+        float r_front_cal = (float)r_front - right_offset;
+
+        printf("R_F_cal: %.1f (raw %d) | R_R: %d | Diff: %.1f\r\n",
+               r_front_cal, r_front, r_rear, (r_front_cal - (float)r_rear));
+
+        // 1. Check if right wall ended (directional check so only front clearing wall triggers)
+        if (((float)r_front > WALL_END_THRESHOLD) || ((r_front_cal - (float)r_rear) > 100.0f)) {
+            break;
+        }
+
+        // 2. Compare calibrated front-right sensor against rear-right reference
+        if (r_front_cal < ((float)r_rear - WALL_DEADBAND)) {
+            // Front is closer than rear -> turn outward (LEFT = -1)
+            Gait_Turn_Small_Step(-1);
+        }
+        else if (r_front_cal > ((float)r_rear + WALL_DEADBAND)) {
+            // Front is farther than rear -> turn toward right wall (RIGHT = 1)
+            Gait_Turn_Small_Step(1);
+        }
+        else {
+            // Parallel within deadband -> walk straight
+            Gait_Step_Forward();
+        }
+    }
+
+    printf("Phase 1 done!\r\n");
+
+    // =========================================================
+    // PHASE 2: Follow LEFT wall (0x38 = Front-Left, 0x36 = Rear-Left)
+    // =========================================================
+    Dev->I2cDevAddr = 0x38;
+    VL53L0X_StartMeasurement(Dev);
+    Dev->I2cDevAddr = 0x36;
+    VL53L0X_StartMeasurement(Dev);
+
+    // Auto-calibrate left sensor offset as soon as the left wall appears
+    float left_offset = Calibrate_Side_Offset(0x38, 0x36);
+
+    int16_t l_front = 60;
+    int16_t l_rear  = 60;
+
+    while (1)
+    {
+        int16_t lf_new = Read_ToF(0x38);
+        int16_t lr_new = Read_ToF(0x36);
+        if (lf_new >= 0) l_front = lf_new;
+        if (lr_new >= 0) l_rear  = lr_new;
+
+        // Apply auto-calibrated offset to front sensor
+        float l_front_cal = (float)l_front - left_offset;
+
+        printf("L_F_cal: %.1f (raw %d) | L_R: %d | Diff: %.1f\r\n",
+               l_front_cal, l_front, l_rear, (l_front_cal - (float)l_rear));
+
+        // 1. Check if left wall ended
+        if (((float)l_front > WALL_END_THRESHOLD) || ((l_front_cal - (float)l_rear) > 150.0f)) {
+            printf("Left wall ended! Moving to Phase 3.\r\n");
+            break;
+        }
+
+        // 2. Compare calibrated front-left sensor against rear-left reference
+        if (l_front_cal < ((float)l_rear - WALL_DEADBAND)) {
+            // Front is closer than rear -> turn outward (RIGHT = 1)
+            Gait_Turn_Small_Step(1);
+        }
+        else if (l_front_cal > ((float)l_rear + WALL_DEADBAND)) {
+            // Front is farther than rear -> turn toward left wall (LEFT = -1)
+            Gait_Turn_Small_Step(-1);
+        }
+        else {
+            // Parallel within deadband -> walk straight
+            Gait_Step_Forward();
+        }
+    }
+
+    printf("Phase 2 done!\r\n");
+
+    // =========================================================
+    // PHASE 3: Advance until box is detected in front (0x30)
+    // =========================================================
+    Dev->I2cDevAddr = 0x30;
+    VL53L0X_StartMeasurement(Dev);
+    int16_t front_distance = 500;
+
+    while (1)
+    {
+        int16_t val = Read_ToF(0x30);
+        if (val >= 0) front_distance = val;
+
+        Gait_Step_Forward();
+
+        if ((float)front_distance < BOX_THRESHOLD) {
+            box_appearing_count++;
+            if (box_appearing_count > CONFIRM_COUNT) {
+                break;
+            }
+        } else {
+            box_appearing_count = 0;
+        }
+    }
+}
+
+/**
+ * @brief Samples front and rear side ToF sensors at startup (robot placed parallel to wall)
+ *        and returns (front_avg - rear_avg) to cancel sensor-to-sensor bias.
+ */
+static float Calibrate_Side_Offset(uint8_t front_addr, uint8_t rear_addr)
+{
+    int32_t sum_f = 0;
+    int32_t sum_r = 0;
+    uint8_t valid_samples = 0;
+    uint32_t t0 = HAL_GetTick();
+
+    while (valid_samples < 8 && (HAL_GetTick() - t0 < 600))
+    {
+        int16_t f = Read_ToF(front_addr);
+        int16_t r = Read_ToF(rear_addr);
+
+        if (f > 0 && f < 500 && r > 0 && r < 500)
+        {
+            sum_f += f;
+            sum_r += r;
+            valid_samples++;
+        }
+        HAL_Delay(35); // Wait ~1 VL53L0X timing budget (33 ms) per sample
+    }
+
+    if (valid_samples == 0)
+    {
+        printf("Calib failed (no valid samples), using offset = 0\r\n");
+        return 0.0f;
+    }
+
+    float avg_f = (float)sum_f / (float)valid_samples;
+    float avg_r = (float)sum_r / (float)valid_samples;
+    float offset = avg_f - avg_r;
+
+    printf("Calibrated [0x%02X - 0x%02X]: F_avg=%.1f, R_avg=%.1f, Offset=%.1f mm\r\n",
+           front_addr, rear_addr, avg_f, avg_r, offset);
+
+    return offset;
+}
 
 
+
+/**
+ * @brief Proportional wall-following turn using Front and Rear sensors on the same side.
+ * @param front_addr: 8-bit I2C address of front-side ToF
+ * @param rear_addr:  8-bit I2C address of rear-side ToF
+ * @param setpoint:   desired average distance from wall (mm)
+ * @param side_sign:  +1 for Right wall, -1 for Left wall
+ */
+void Gait_Turn_Proportional_Wall_Dual(float wall_error, uint8_t front_addr, uint8_t rear_addr, float setpoint, int8_t side_sign)
+{
+    const float K_DIST = 0.7f;
+
+    float err = wall_error * side_sign * WALL_TURN_DIR;
+    float mag = fabsf(err);
+
+    float scale = (mag - WALL_DEADBAND) * WALL_TURN_GAIN;
+    if (scale < WALL_TURN_MIN_SCALE) scale = WALL_TURN_MIN_SCALE;
+    if (scale > 0.75f)               scale = 0.75f;
+
+    int16_t *tpl1 = (err > 0) ? turnR_pos1 : turnL_pos1;
+    int16_t *tpl2 = (err > 0) ? turnR_pos2 : turnL_pos2;
+
+    int16_t p1[6], p2[6], start[6];
+    for (int8_t i = 0; i < 6; i++) {
+        p1[i]    = swing_neutral[i] + (int16_t)((float)(tpl1[i] - swing_neutral[i]) * scale);
+        p2[i]    = swing_neutral[i] + (int16_t)((float)(tpl2[i] - swing_neutral[i]) * scale);
+        start[i] = pwm_last[swing_channels[i]];
+    }
+
+    // Phase 1: Tripod A swings
+    Smooth_Move(swing_channels, start, p1, 6, 25, 10);
+    HAL_Delay(20);
+
+    // Mid-turn early exit check using Read_ToF()
+    int16_t f_cur = Read_ToF(front_addr);
+    int16_t r_cur = Read_ToF(rear_addr);
+    if (f_cur >= 0 && r_cur >= 0)
+    {
+        float avg_cur = ((float)f_cur + (float)r_cur) * 0.5f;
+        float new_err = ((float)f_cur - (float)r_cur) + K_DIST * (avg_cur - setpoint);
+
+        if (fabsf(new_err) <= WALL_DEADBAND || (new_err * wall_error) < 0.0f)
+        {
+            return;
+        }
+    }
+
+    // Weight transfer: A down, B up
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    HAL_Delay(20);
+
+    // Phase 2: Tripod B swings
+    Smooth_Move(swing_channels, p1, p2, 6, 25, 10);
+    HAL_Delay(20);
+
+    // Weight transfer: B down, A up
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    HAL_Delay(20);
+}
+
+/**
+ * @brief Executes one gentle micro-turn step toward or away from a wall.
+ * @param turn_dir:  1 = Turn Right, -1 = Turn Left
+ */
+void Gait_Turn_Small_Step(int8_t turn_dir)
+{
+    const float TURN_SCALE = 0.30f; // Tune: 0.20f for smaller nudge, 0.35f for stronger nudge
+
+    int16_t *tpl1 = (turn_dir > 0) ? turnR_pos1 : turnL_pos1;
+    int16_t *tpl2 = (turn_dir > 0) ? turnR_pos2 : turnL_pos2;
+
+    int16_t p1[6], p2[6], start[6];
+    for (int8_t i = 0; i < 6; i++) {
+        p1[i]    = swing_neutral[i] + (int16_t)((float)(tpl1[i] - swing_neutral[i]) * TURN_SCALE);
+        p2[i]    = swing_neutral[i] + (int16_t)((float)(tpl2[i] - swing_neutral[i]) * TURN_SCALE);
+        start[i] = pwm_last[swing_channels[i]];
+    }
+
+    // Phase 1: Tripod A swings
+    Smooth_Move(swing_channels, start, p1, 6, 25, 10);
+    HAL_Delay(20);
+
+    // Weight transfer: A down, B up
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    HAL_Delay(20);
+
+    // Phase 2: Tripod B swings
+    Smooth_Move(swing_channels, p1, p2, 6, 25, 10);
+    HAL_Delay(20);
+
+    // Weight transfer: B down, A up
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    HAL_Delay(20);
+}
+
+
+
+int16_t Read_ToF(uint8_t addr)
+{
+    Dev->I2cDevAddr = addr;
+    VL53L0X_GetMeasurementDataReady(Dev, &isReady);
+
+    if (isReady)
+    {
+        VL53L0X_GetRangingMeasurementData(Dev, &RangingData);
+        VL53L0X_ClearInterruptMask(Dev, 0);
+
+        if (RangingData.RangeStatus == 0)
+        {
+            return (int16_t)RangingData.RangeMilliMeter;
+        }
+        return 999; // Measurement finished, no target in range (wall ended)
+    }
+
+    return -1; // Measurement still in progress
+}
+
+void Gait_Turn_Proportional_Wall(float wall_error, uint8_t tof_addr, float setpoint)
+{
+    // For right wall: positive error (too far from wall) -> turn RIGHT
+    //                 negative error (too close to wall) -> turn LEFT
+    float err = wall_error * WALL_TURN_DIR;
+    float mag = fabsf(err);
+
+    float scale = (mag - WALL_DEADBAND) * WALL_TURN_GAIN;
+    if (scale < WALL_TURN_MIN_SCALE) scale = WALL_TURN_MIN_SCALE;
+    if (scale > 1.0f)                scale = 1.0f;
+
+    // err > 0 (too far from right wall) -> turnR; err < 0 (too close) -> turnL
+    int16_t *tpl1 = (err > 0) ? turnR_pos1 : turnL_pos1;
+    int16_t *tpl2 = (err > 0) ? turnR_pos2 : turnL_pos2;
+
+    int16_t p1[6], p2[6], start[6];
+    for (int8_t i = 0; i < 6; i++) {
+        p1[i]    = swing_neutral[i] + (int16_t)((float)(tpl1[i] - swing_neutral[i]) * scale);
+        p2[i]    = swing_neutral[i] + (int16_t)((float)(tpl2[i] - swing_neutral[i]) * scale);
+        start[i] = pwm_last[swing_channels[i]];
+    }
+
+    // Phase 1: Tripod A in air swings to p1, Tripod B pushes on ground
+    Smooth_Move(swing_channels, start, p1, 6, 40, 10);
+    HAL_Delay(30);
+
+    // Mid-turn early exit check using the ToF sensor (instead of IR line sensor)
+    int16_t cur_dist = Read_VL53L0X_mm(tof_addr, (int16_t)(setpoint + wall_error), 0);
+    float new_err = fabsf((float)cur_dist - setpoint);
+    if (new_err <= WALL_DEADBAND)
+    {
+        return; // Already back inside the wall deadband!
+    }
+
+    // Weight transfer: A down, B up
+    Smooth_Move(vertA_channels, vertA_up, vertA_down, 3, 12, 15);
+    Smooth_Move(vertB_channels, vertB_down, vertB_up, 3, 12, 15);
+    HAL_Delay(30);
+
+    // Phase 2: Tripod B in air swings to p2, Tripod A pushes on ground
+    Smooth_Move(swing_channels, p1, p2, 6, 40, 10);
+    HAL_Delay(30);
+
+    // Weight transfer: B down, A up
+    Smooth_Move(vertB_channels, vertB_up, vertB_down, 3, 12, 15);
+    Smooth_Move(vertA_channels, vertA_down, vertA_up, 3, 12, 15);
+    HAL_Delay(30);
+}
 
 void Gait_Turn_Proportional(float line_error)
 {
@@ -1738,7 +2529,7 @@ static void Delay_With_Yaw(uint32_t ms)
     while ((HAL_GetTick() - t0) < ms)
     {
         Get_Yaw_Continuously();
-        printf("Err: %.1f\r\n", Yaw_GetError());
+        //printf("Err: %.1f\r\n", Yaw_GetError());
         HAL_Delay(2);
     }
 }
@@ -1834,12 +2625,12 @@ static void Turn_Run(int16_t *pos1, int16_t *pos2, float angle_deg)
 
 void Gait_Turn_Left_90(void)
 {
-    Turn_Run(turnL_pos1, turnL_pos2, 90.0f);
+    Turn_Run(turnL_pos1, turnL_pos2, 82.0f);
 }
 
 void Gait_Turn_Right_90(void)
 {
-    Turn_Run(turnR_pos1, turnR_pos2, -90.0f);
+    Turn_Run(turnR_pos1, turnR_pos2, -80.0f);
 }
 
 
@@ -2048,25 +2839,48 @@ float Get_Yaw_Continuously(void)
  * @brief Checks if a cylinder/obstacle is within 10 cm (100 mm) of the VL53L0X sensor.
  * @return true if obstacle detected (<= 100 mm), false otherwise.
  */
-bool Is_cylinder_detected(void)
+//bool Is_cylinder_detected(void)
+//{
+//    uint8_t ready = 0;
+//    VL53L0X_RangingMeasurementData_t data;
+//
+//    Dev->I2cDevAddr = 0x30;   // the sensor you want to read
+//
+//    VL53L0X_GetMeasurementDataReady(Dev, &ready);
+//    if (!ready) return false;
+//
+//    VL53L0X_GetRangingMeasurementData(Dev, &data);
+//    VL53L0X_ClearInterruptMask(Dev, 0);
+//
+//    if (data.RangeStatus != 0) return false;   // invalid reading
+//
+//    int32_t dist = (int32_t)data.RangeMilliMeter - 40;
+//    if (dist < 0) dist = 0;
+//
+//    printf("Distance: %ld mm\r\n", dist);
+//
+//    return (dist <= 100);
+//}
+
+uint8_t Is_Cylinder_Detected(void)
 {
-    uint8_t ready = 0;
-    VL53L0X_RangingMeasurementData_t data;
+	 VL53L0X_GetMeasurementDataReady(Dev, &isReady);
+	 if (isReady)
+	 {
+		  VL53L0X_GetRangingMeasurementData(Dev, &RangingData);
+		  VL53L0X_ClearInterruptMask(Dev, 0);
+		  if (RangingData.RangeStatus == 0){
+		   	 int16_t distance = RangingData.RangeMilliMeter;
+		   	printf("Distance: %d mm\r\n", distance);
+		   	if (distance <= 100){
+		   		return 1; // Cylinder detected
+		   	}
 
-    Dev->I2cDevAddr = 0x30;   // the sensor you want to read
+		  }
 
-    VL53L0X_GetMeasurementDataReady(Dev, &ready);
-    if (!ready) return false;
+	 }
 
-    VL53L0X_GetRangingMeasurementData(Dev, &data);
-    VL53L0X_ClearInterruptMask(Dev, 0);
 
-    if (data.RangeStatus != 0) return false;   // invalid reading
-
-    int32_t dist = (int32_t)data.RangeMilliMeter - 40;
-    if (dist < 0) dist = 0;
-
-    return (dist <= 100);
 }
 /*
 bool Is_cylinder_detected(void)
@@ -2129,20 +2943,79 @@ static Heading Get_Heading(Point a, Point b)
     return WEST;
 }
 
-// Turns the robot from cur_dir to target_dir using your 90-degree functions
-static void Turn_To_Heading(Heading *cur_dir, Heading target)
+
+static float yaw_offset = 0.0f;
+
+// Keeps any angle within -180 to +180 degrees
+static float Normalize_Angle(float a)
 {
-    int diff = (target - *cur_dir + 4) % 4;
-    if (diff == 1) {
-        Gait_Turn_Right_90();
-    } else if (diff == 3) {
-        Gait_Turn_Left_90();
-    } else if (diff == 2) {
-        Gait_Turn_Right_90();
-        Gait_Turn_Right_90();
-    }
-    *cur_dir = target;
+    while (a > 180.0f)  a -= 360.0f;
+    while (a < -180.0f) a += 360.0f;
+    return a;
 }
+
+// Map grid compass headings to absolute yaw angles
+// NOTE: This assumes turning LEFT increases yaw (+90).
+// If turning LEFT decreases yaw (-90) on your IMU, swap WEST and EAST below.
+static float Heading_To_Yaw(Heading h)
+{
+    switch (h) {
+        case NORTH: return 0.0f;
+        case WEST:  return 90.0f;
+        case SOUTH: return 180.0f;
+        case EAST:  return -90.0f;
+        default:    return 0.0f;
+    }
+}
+
+static void Turn_To_Absolute_Yaw(float target_deg)
+{
+    while (1) {
+        float current = Normalize_Angle(Get_Yaw_Continuously() - yaw_offset);
+        float diff = Normalize_Angle(target_deg - current);
+
+        printf("Yaw cur=%.1f | target=%.1f | diff=%.1f\r\n", current, target_deg, diff);
+
+        // Stop when aligned within +/- 5 degrees
+        if (diff > -5.0f && diff < 5.0f) {
+            break;
+        }
+
+        // Turn left if diff > 0, right if diff < 0
+        // (Flip the sign of 1.5f if it turns the wrong way)
+        if (diff > 0) {
+            Gait_Turn_Proportional(-1.5f);
+        } else {
+            Gait_Turn_Proportional(1.5f);
+        }
+    }
+}
+
+
+static void Turn_To_Heading(Heading *cur_dir, Heading target_dir)
+{
+    if (*cur_dir == target_dir) {
+        return; // Already facing the right direction
+    }
+
+    Turn_To_Absolute_Yaw(Heading_To_Yaw(target_dir));
+    *cur_dir = target_dir;
+}
+
+// Turns the robot from cur_dir to target_dir using your 90-degree functions
+//static void Turn_To_Heading(Heading *cur_dir, Heading target)
+//{
+//    int diff = (target - *cur_dir + 4) % 4;
+//    if (diff == 1) {
+//        Gait_Turn_Right_90();
+//    } else if (diff == 3) {
+//        Gait_Turn_Left_90();
+//    } else if (diff == 2) {
+//        Gait_Turn_Right_90();
+//        Gait_Turn_Right_90();
+//    }
+//    *cur_dir = target;
+//}
 
 // Loads the shortest clear path from cur_pos to (0,2) avoiding the cylinder at blocked_pos
 static int Load_Exit_Path(Point blocked_pos, Point *out_path)
@@ -2311,6 +3184,7 @@ static uint8_t Count_Active_Sensors(void)
 {
     uint8_t active = 0;
     for (int i = 0; i < 8; i++) {
+    	Update_Sensors();
 #if LINE_IS_HIGH
         if (sensor_analog[i] > LINE_THRESHOLD) active++;
 #else
@@ -2415,39 +3289,60 @@ static int Load_Exit_Path(Point blocked_pos, Point *out_path)
 // Walks forward along the line until a junction is hit.
 // Returns 1 if junction reached, or 2 if cylinder detected first.
 */
-//#define JUNCTION_CENTER_STEPS  2
-//static uint8_t Walk_To_Next_Junction(Point target, uint8_t check_cylinder)
-//{
-//	printf("WALK to (%d,%d)\r\n", target.x, target.y);
-//    // Step slightly forward first so we clear the junction we are currently standing on
-//    Gait_Step_Forward();
-//
-//    while (1) {
-//        Update_Sensors();
-//        uint8_t act = Count_Active_Sensors();
-//                printf("act=%u | %u %u %u %u %u %u %u %u\r\n", act,
-//                       sensor_analog[0], sensor_analog[1], sensor_analog[2], sensor_analog[3],
-//                       sensor_analog[4], sensor_analog[5], sensor_analog[6], sensor_analog[7]);
-//
-//        if (check_cylinder && Is_Cylinder_Detected()) {
-//            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
-//            return 2; // Cylinder detected ahead
-//        }
-//
-//        if (Is_Junction_Detected_Analog()) {
-//            printf("Junction detected: (%d, %d)\r\n", target.x, target.y);
-//
-//            for (uint8_t s = 0; s < JUNCTION_CENTER_STEPS; s++) {
-//				Gait_Step_Forward();
-//			}
-//            return 1; // Reached next intersection
-//        }
-//
-//        float err = Calculate_Line_Error();
-//        Line_Follow_Step(err);
-//    }
-//}
 
+#define JUNCTION_CENTER_STEPS      2
+//#define MIN_STEPS_BEFORE_JUNCTION  3   // <-- ADD: ignore junctions for the first 3 steps
+
+static uint8_t Walk_To_Next_Junction(Point target, uint8_t check_cylinder)
+{
+    printf("WALK to (%d,%d)\r\n", target.x, target.y);
+    // Step slightly forward first so we clear the junction we are currently standing on
+    Gait_Step_Forward();
+
+    uint8_t cylinder_detected = 0;
+    uint8_t steps_taken = 0;           // <-- ADD: step counter for this cell
+
+    while (1) {
+        Update_Sensors();
+        VL53L0X_GetMeasurementDataReady(Dev, &isReady);
+        if (isReady)
+        {
+            VL53L0X_GetRangingMeasurementData(Dev, &RangingData);
+            VL53L0X_ClearInterruptMask(Dev, 0);
+            if (RangingData.RangeStatus == 0) {
+                int16_t distance = RangingData.RangeMilliMeter;
+                printf("Distance: %d mm\r\n", distance);
+                if (distance <= 150) {
+                    cylinder_detected = 1; // Cylinder detected
+                }
+            }
+        }
+
+        uint8_t act = Count_Active_Sensors();
+        printf("step=%u | act=%u | %u %u %u %u %u %u %u %u\r\n", steps_taken, act,
+               sensor_analog[0], sensor_analog[1], sensor_analog[2], sensor_analog[3],
+               sensor_analog[4], sensor_analog[5], sensor_analog[6], sensor_analog[7]);
+
+        if (check_cylinder && (cylinder_detected == 1)) {
+            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
+            return 2; // Cylinder detected ahead
+        }
+
+        // <-- UPDATE: only allow junction detection after MIN_STEPS_BEFORE_JUNCTION
+        if (Is_Junction_Detected_Analog()) {
+            printf("Junction detected at step %u: (%d, %d)\r\n", steps_taken, target.x, target.y);
+
+            for (uint8_t s = 0; s < JUNCTION_CENTER_STEPS; s++) {
+                Gait_Step_Forward();
+            }
+            return 1; // Reached next intersection
+        }
+
+        float err = Calculate_Line_Error();
+        Line_Follow_Step(err);
+        steps_taken++;                 // <-- ADD: increment after each line-follow step
+    }
+}
 //uint8_t Walk_To_Next_Junction_with_contineous_detections()
 //{
 //	printf("WALK start\r\n");
@@ -2532,96 +3427,240 @@ static int Load_Exit_Path(Point blocked_pos, Point *out_path)
 //
 //}
 
-uint8_t Walk_To_Next_Junction_with_contineous_detections(Point target, uint8_t check_cylinder)
+//uint8_t Walk_To_Next_Junction_with_contineous_detections(Point target, uint8_t check_cylinder)
+//{
+//    printf("WALK start -> (%d, %d)\r\n", target.x, target.y);
+//    uint8_t comming_to_junction = 1;
+//
+//    Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+//    Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+//
+//    while (comming_to_junction) {
+//        if (check_cylinder && Is_Cylinder_Detected()) {
+//            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
+//            return 2;
+//        }
+//
+//        int16_t start[6];
+//        for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+//        if (Smooth_Move_with_detections(swing_channels, start, swing_pos1, 6, 1, 10) == 1) {
+//            break_phase = 1;
+//            break;
+//        }
+//        HAL_Delay(50);
+//        Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+//        HAL_Delay(50);
+//        Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
+//        HAL_Delay(50);
+//
+//        if (check_cylinder && Is_Cylinder_Detected()) {
+//            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
+//            return 2;
+//        }
+//
+//        if (Smooth_Move_with_detections(swing_channels, swing_pos1, swing_pos2, 6, 1, 10) == 1) {
+//            break_phase = 2;
+//            break;
+//        }
+//        HAL_Delay(50);
+//        Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+//        HAL_Delay(50);
+//        Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+//        HAL_Delay(50);
+//    }
+//    printf("Junction detected: (%d, %d)\r\n", target.x, target.y);
+//
+//    // Initialize counters ONCE before the centering loop
+//    step_count = 0;
+//    target_step_count = 400;
+//    uint8_t passing_the_junction = 1;
+//
+//    while (passing_the_junction) {
+//        int16_t start[6];
+//        if (break_phase == 1) {
+//            for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+//            if (Smooth_Move_with_counting(swing_channels, start, swing_pos1, 6, 1, 10) == 1) {
+//                break_phase = 1;
+//                break;
+//            }
+//            HAL_Delay(50);
+//            Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+//            HAL_Delay(50);
+//            Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
+//            HAL_Delay(50);
+//            break_phase = 2;
+//        }
+//        if (break_phase == 2) {
+//            for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+//            if (Smooth_Move_with_counting(swing_channels, start, swing_pos2, 6, 1, 10) == 1) {
+//                break_phase = 2;
+//                break;
+//            }
+//            HAL_Delay(50);
+//            Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
+//            HAL_Delay(50);
+//            Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+//            HAL_Delay(50);
+//            break_phase = 1;
+//        }
+//    }
+//    printf("came to center\r\n");
+//
+//    int16_t start[6];
+//    for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
+//    Smooth_Move_new(swing_channels, start, swing_neutral, 6, 1, 10);
+//    HAL_Delay(50);
+//    Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+//
+//    printf("came to neutral\r\n");
+//
+//    return 1; // 1 = Reached junction
+//}
+
+#define ENTRY_LINE_MIN_ACTIVE  3   // Trigger as soon as 3+ sensors hit the white line
+#define ENTRY_BACK_STEPS       1   // Increase to 2 if the IR bar is still touching (2,0)
+
+static void Enter_Grid_From_Start(void)
 {
-    printf("WALK start -> (%d, %d)\r\n", target.x, target.y);
-    uint8_t comming_to_junction = 1;
+    printf("Entering grid from START square...\r\n");
 
-    Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
-    Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
+    // 1. Walk straight NORTH across black floor until hitting the horizontal white line
+    while (1) {
+        Update_Sensors();
+        uint8_t act = Count_Active_Sensors();
+        printf("Entry act=%u\r\n", act);
 
-    while (comming_to_junction) {
-        if (check_cylinder && Is_Cylinder_Detected()) {
-            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
-            return 2;
-        }
-
-        int16_t start[6];
-        for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-        if (Smooth_Move_with_detections(swing_channels, start, swing_pos1, 6, 1, 10) == 1) {
-            break_phase = 1;
+        if (act >= ENTRY_LINE_MIN_ACTIVE) {
+            printf("Horizontal entry line detected! (act=%u)\r\n", act);
             break;
         }
-        HAL_Delay(50);
-        Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
-        HAL_Delay(50);
-        Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
-        HAL_Delay(50);
-
-        if (check_cylinder && Is_Cylinder_Detected()) {
-            printf("Cylinder detected at (%d, %d)\r\n", target.x, target.y);
-            return 2;
-        }
-
-        if (Smooth_Move_with_detections(swing_channels, swing_pos1, swing_pos2, 6, 1, 10) == 1) {
-            break_phase = 2;
-            break;
-        }
-        HAL_Delay(50);
-        Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
-        HAL_Delay(50);
-        Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
-        HAL_Delay(50);
+        Gait_Step_Forward();
     }
-    printf("Junction detected: (%d, %d)\r\n", target.x, target.y);
 
-    // Initialize counters ONCE before the centering loop
-    step_count = 0;
-    target_step_count = 400;
-    uint8_t passing_the_junction = 1;
-
-    while (passing_the_junction) {
-        int16_t start[6];
-        if (break_phase == 1) {
-            for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-            if (Smooth_Move_with_counting(swing_channels, start, swing_pos1, 6, 1, 10) == 1) {
-                break_phase = 1;
-                break;
-            }
-            HAL_Delay(50);
-            Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
-            HAL_Delay(50);
-            Smooth_Move_new(vertB_channels, vertB_down, vertB_up, 3, 2, 5);
-            HAL_Delay(50);
-            break_phase = 2;
-        }
-        if (break_phase == 2) {
-            for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-            if (Smooth_Move_with_counting(swing_channels, start, swing_pos2, 6, 1, 10) == 1) {
-                break_phase = 2;
-                break;
-            }
-            HAL_Delay(50);
-            Smooth_Move_new(vertB_channels, vertB_up, vertB_down, 3, 2, 5);
-            HAL_Delay(50);
-            Smooth_Move_new(vertA_channels, vertA_down, vertA_up, 3, 2, 5);
-            HAL_Delay(50);
-            break_phase = 1;
-        }
+    // 2. Center the chassis over the horizontal white line
+    for (uint8_t s = 0; s < JUNCTION_CENTER_STEPS; s++) {
+        Gait_Step_Forward();
     }
-    printf("came to center\r\n");
 
-    int16_t start[6];
-    for (int8_t i = 0; i < 6; i++) start[i] = pwm_last[swing_channels[i]];
-    Smooth_Move_new(swing_channels, start, swing_neutral, 6, 1, 10);
-    HAL_Delay(50);
-    Smooth_Move_new(vertA_channels, vertA_up, vertA_down, 3, 2, 5);
+    // 3. Turn LEFT 90 degrees to face WEST toward (2,0)
+    Gait_Turn_Left_90();
 
-    printf("came to neutral\r\n");
+    // 4. Back up slightly so the front IR array is cleanly before (2,0)
+    for (uint8_t s = 0; s < ENTRY_BACK_STEPS; s++) {
+        Gait_Step_Backward();
+    }
 
-    return 1; // 1 = Reached junction
+    printf("Aligned WEST before (2,0)\r\n");
 }
 
+#define REVERSE_CENTER_STEPS  2
+
+void Task1_Run(void)
+{
+	 // Lock current NORTH orientation as 0 degrees
+	 yaw_offset = Get_Yaw_Continuously();
+     printf("Yaw zeroed at: %.2f\r\n", yaw_offset);
+
+	 Enter_Grid_From_Start();
+
+	 Point cur_pos = {3, 0};   // Virtually to the right of (2,0)
+	 Heading cur_dir = WEST;   // Already facing WEST after the left 90 turn
+	 Point cylinder_pos = {-1, -1};
+	 uint8_t ball_found = 0;
+//    Point cur_pos = {2, -1}; // Start below (2,0)
+//    Heading cur_dir = NORTH;
+//    Point cylinder_pos = {-1, -1};
+//    uint8_t ball_found = 0;
+
+    // --- PHASE 1: SEARCH ALONG YELLOW S-PATH ---
+    for (int i = 0; i < SEARCH_LEN; i++) {
+        Point target = search_path[i];
+
+        // Turn toward next waypoint (skip turn on very first entry from START to (2,0))
+        if (i > 0) {
+            Heading next_h = Get_Heading(cur_pos, target);
+            Turn_To_Heading(&cur_dir, next_h);
+            printf("target\r\n");
+        }
+
+        // Walk toward 'target' while watching for the cylinder
+        uint8_t result = Walk_To_Next_Junction(target, 1);
+
+        if (result == 2) {
+            // Cylinder is sitting at 'target'
+            cylinder_pos = target;
+            printf("Cylinder found at (%d, %d)\r\n", cylinder_pos.x, cylinder_pos.y);
+
+            // Grab ball and store color
+            //Grab_Ball_And_Store();
+            HAL_Delay(500);
+            ball_found = 1;
+
+            // --- PHASE 2: REVERSE BACK TO PREVIOUS JUNCTION (cur_pos) ---
+            // --- PHASE 2: REVERSE BACK TO PREVIOUS JUNCTION (cur_pos) ---
+           while (1) {
+           Gait_Step_Backward(); // Step away from cylinder
+                Update_Sensors();
+                if (Is_Junction_Detected_Analog()) {
+                                // <--- ADD THIS LOOP HERE --->
+                    for (uint8_t s = 0; s < REVERSE_CENTER_STEPS; s++) {
+                        Gait_Step_Forward();
+                    }
+                    break; // Back and centered at cur_pos
+                }
+                Gait_Step_Backward();
+            }
+            break; // Exit search loop
+//            Gait_Step_Backward(); // Step away from cylinder
+//            while (1) {
+//                Update_Sensors();
+//                if (Is_Junction_Detected_Analog()) {
+//                    break; // Back at cur_pos
+//                }
+//                Gait_Step_Backward();
+//            }
+//            break; // Exit search loop
+        }
+
+        // No cylinder here: update current position to the junction we just reached
+        cur_pos = target;
+        printf("Reached junction (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+    }
+
+    // --- PHASE 3: NAVIGATE AROUND CYLINDER TO (0,2) ---
+    if (ball_found) {
+        Point exit_path[6];
+        int exit_len = Load_Exit_Path(cylinder_pos, exit_path);
+
+        for (int i = 0; i < exit_len; i++) {
+            Heading next_h = Get_Heading(cur_pos, exit_path[i]);
+            Turn_To_Heading(&cur_dir, next_h);
+
+            Walk_To_Next_Junction(exit_path[i], 0); // Cylinder already grabbed, no need to check // Cylinder already grabbed, no need to check
+            cur_pos = exit_path[i];
+            printf("Exit step: (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+        }
+    }
+
+    // --- PHASE 4: AT (0,2), FACE NORTH AND EXIT TO END ---
+    Turn_To_Heading(&cur_dir, NORTH);
+    printf("Exiting Task 1 grid...\r\n");
+
+    // Continue following the exit guideline
+    while (1) {
+        Update_Sensors();
+        float err = Calculate_Line_Error();
+        Line_Follow_Step(err);
+    }
+}
+
+//void Task1_new_Run(void)
+//{
+//	Gait_Init_new();
+//	Walk_To_Next_Junction_with_contineous_detections();
+//
+//
+//}
 
 //void Task1_Run(void)
 //{
@@ -2638,35 +3677,32 @@ uint8_t Walk_To_Next_Junction_with_contineous_detections(Point target, uint8_t c
 //        if (i > 0) {
 //            Heading next_h = Get_Heading(cur_pos, target);
 //            Turn_To_Heading(&cur_dir, next_h);
-//            printf("target\r\n");
+//            printf("Turned toward (%d, %d)\r\n", target.x, target.y);
 //        }
 //
-//        // Walk toward 'target' while watching for the cylinder
-//        uint8_t result = Walk_To_Next_Junction(target, 1);
+//        // Walk toward 'target' using continuous detection
+//        uint8_t result = Walk_To_Next_Junction_with_contineous_detections(target, 1);
 //
 //        if (result == 2) {
-//            // Cylinder is sitting at 'target'
 //            cylinder_pos = target;
 //            printf("Cylinder found at (%d, %d)\r\n", cylinder_pos.x, cylinder_pos.y);
 //
-//            // Grab ball and store color
-//            //Grab_Ball_And_Store();
 //            HAL_Delay(500);
 //            ball_found = 1;
 //
 //            // --- PHASE 2: REVERSE BACK TO PREVIOUS JUNCTION (cur_pos) ---
-//            Gait_Step_Backward(); // Step away from cylinder
+//            Gait_Step_Backward();
 //            while (1) {
 //                Update_Sensors();
 //                if (Is_Junction_Detected_Analog()) {
-//                    break; // Back at cur_pos
+//                    printf("Junction detected (reverse): (%d, %d)\r\n", cur_pos.x, cur_pos.y);
+//                    break;
 //                }
 //                Gait_Step_Backward();
 //            }
-//            break; // Exit search loop
+//            break;
 //        }
 //
-//        // No cylinder here: update current position to the junction we just reached
 //        cur_pos = target;
 //        printf("Reached junction (%d, %d)\r\n", cur_pos.x, cur_pos.y);
 //    }
@@ -2680,7 +3716,7 @@ uint8_t Walk_To_Next_Junction_with_contineous_detections(Point target, uint8_t c
 //            Heading next_h = Get_Heading(cur_pos, exit_path[i]);
 //            Turn_To_Heading(&cur_dir, next_h);
 //
-//            Walk_To_Next_Junction(exit_path[i], 0); // Cylinder already grabbed, no need to check // Cylinder already grabbed, no need to check
+//            Walk_To_Next_Junction_with_contineous_detections(exit_path[i], 0);
 //            cur_pos = exit_path[i];
 //            printf("Exit step: (%d, %d)\r\n", cur_pos.x, cur_pos.y);
 //        }
@@ -2690,92 +3726,12 @@ uint8_t Walk_To_Next_Junction_with_contineous_detections(Point target, uint8_t c
 //    Turn_To_Heading(&cur_dir, NORTH);
 //    printf("Exiting Task 1 grid...\r\n");
 //
-//    // Continue following the exit guideline
 //    while (1) {
 //        Update_Sensors();
 //        float err = Calculate_Line_Error();
 //        Line_Follow_Step(err);
 //    }
 //}
-
-//void Task1_new_Run(void)
-//{
-//	Gait_Init_new();
-//	Walk_To_Next_Junction_with_contineous_detections();
-//
-//
-//}
-
-void Task1_Run(void)
-{
-    Point cur_pos = {2, -1}; // Start below (2,0)
-    Heading cur_dir = NORTH;
-    Point cylinder_pos = {-1, -1};
-    uint8_t ball_found = 0;
-
-    // --- PHASE 1: SEARCH ALONG YELLOW S-PATH ---
-    for (int i = 0; i < SEARCH_LEN; i++) {
-        Point target = search_path[i];
-
-        // Turn toward next waypoint (skip turn on very first entry from START to (2,0))
-        if (i > 0) {
-            Heading next_h = Get_Heading(cur_pos, target);
-            Turn_To_Heading(&cur_dir, next_h);
-            printf("Turned toward (%d, %d)\r\n", target.x, target.y);
-        }
-
-        // Walk toward 'target' using continuous detection
-        uint8_t result = Walk_To_Next_Junction_with_contineous_detections(target, 1);
-
-        if (result == 2) {
-            cylinder_pos = target;
-            printf("Cylinder found at (%d, %d)\r\n", cylinder_pos.x, cylinder_pos.y);
-
-            HAL_Delay(500);
-            ball_found = 1;
-
-            // --- PHASE 2: REVERSE BACK TO PREVIOUS JUNCTION (cur_pos) ---
-            Gait_Step_Backward();
-            while (1) {
-                Update_Sensors();
-                if (Is_Junction_Detected_Analog()) {
-                    printf("Junction detected (reverse): (%d, %d)\r\n", cur_pos.x, cur_pos.y);
-                    break;
-                }
-                Gait_Step_Backward();
-            }
-            break;
-        }
-
-        cur_pos = target;
-        printf("Reached junction (%d, %d)\r\n", cur_pos.x, cur_pos.y);
-    }
-
-    // --- PHASE 3: NAVIGATE AROUND CYLINDER TO (0,2) ---
-    if (ball_found) {
-        Point exit_path[6];
-        int exit_len = Load_Exit_Path(cylinder_pos, exit_path);
-
-        for (int i = 0; i < exit_len; i++) {
-            Heading next_h = Get_Heading(cur_pos, exit_path[i]);
-            Turn_To_Heading(&cur_dir, next_h);
-
-            Walk_To_Next_Junction_with_contineous_detections(exit_path[i], 0);
-            cur_pos = exit_path[i];
-            printf("Exit step: (%d, %d)\r\n", cur_pos.x, cur_pos.y);
-        }
-    }
-
-    // --- PHASE 4: AT (0,2), FACE NORTH AND EXIT TO END ---
-    Turn_To_Heading(&cur_dir, NORTH);
-    printf("Exiting Task 1 grid...\r\n");
-
-    while (1) {
-        Update_Sensors();
-        float err = Calculate_Line_Error();
-        Line_Follow_Step(err);
-    }
-}
 
 void Light_on_the_Front_Col(void)
 {
@@ -2828,6 +3784,85 @@ void Check_Color_And_Turn(const char* target_color)
     else
     {
         printf("TCS3472 read error\r\n");
+    }
+}
+
+/**
+ * @brief Sequence for Button 1:
+ *        1. Walks forward until target_color is detected by TCS3472.
+ *        2. Turns 90 degrees left using gyro + middle IR alignment.
+ *        3. Walks forward until ToF sensor 0x30 detects a wall within 10 cm (100 mm).
+ */
+void Button1_Color_And_Wall_Sequence(const char* target_color)
+{
+    TCS3472_Color col;
+    uint8_t ready = 0;
+    VL53L0X_RangingMeasurementData_t tof_data;
+
+    // Ensure ToF sensor 0x30 is started in continuous mode
+    Dev->I2cDevAddr = 0x30;
+    VL53L0X_StartMeasurement(Dev);
+
+    // Turn on front color sensor LED
+    Light_on_the_Front_Col();
+    HAL_Delay(100);
+
+    // --- STAGE 1: Walk forward until predefined color is detected ---
+    printf("Stage 1: Walking forward, searching for %s...\r\n", target_color);
+    while (1)
+    {
+        if (TCS3472_readColor(&tcs, &col) == HAL_OK)
+        {
+            const char* detected = detectColorName(&col);
+            printf("Color: %s\r\n", detected);
+
+            if (strcmp(detected, target_color) == 0)
+            {
+                printf("Target color %s detected!\r\n", target_color);
+                break;
+            }
+        }
+
+        float err = Calculate_Line_Error();
+        Line_Follow_Step(err);
+        //Gait_Step_Forward();
+    }
+
+    Light_off_the_Front_Col();
+
+    // --- STAGE 2: Turn Left 90 degrees ---
+    printf("Stage 2: Turning Left 90 degrees...\r\n");
+    Gait_Turn_Left_90();
+    HAL_Delay(200);
+
+    // --- STAGE 3: Walk forward until ToF 0x30 detects wall <= 10 cm (100 mm) ---
+    printf("Stage 3: Walking forward until wall <= 100 mm on ToF 0x30...\r\n");
+    while (1)
+    {
+        Dev->I2cDevAddr = 0x30;
+        VL53L0X_GetMeasurementDataReady(Dev, &ready);
+
+        if (ready)
+        {
+            VL53L0X_GetRangingMeasurementData(Dev, &tof_data);
+            VL53L0X_ClearInterruptMask(Dev, 0);
+
+            if (tof_data.RangeStatus == 0)
+            {
+                int32_t dist_mm = (int32_t)tof_data.RangeMilliMeter - 40; // subtract mounting offset (remove '- 40' if raw mm is desired)
+                if (dist_mm < 0) dist_mm = 0;
+
+                printf("ToF 0x30 Dist: %ld mm\r\n", (long)dist_mm);
+
+                if (dist_mm <= 130) // 10 cm = 100 mm
+                {
+                    printf("Wall detected within 10 cm! Stopping.\r\n");
+                    break;
+                }
+            }
+        }
+
+        Gait_Step_Forward();
     }
 }
 
