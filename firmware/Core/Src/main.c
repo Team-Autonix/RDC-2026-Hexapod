@@ -3195,29 +3195,59 @@ static uint8_t Count_Active_Sensors(void)
 }
 
 // Returns 1 when the bar crosses a junction (T or +)
+//uint8_t Is_Junction_Detected_Analog(void)
+//{
+//    static uint8_t count = 0;
+//    uint8_t active = Count_Active_Sensors();
+//    //printf("active=%d count=%d\r\n", active, count);
+//
+//    if (Count_Active_Sensors() >= JUNCTION_MIN_ACTIVE) {
+//        if (count < 255) count++;
+//        //printf("Junction detected not yet: \r\n");
+//    } else {
+//        count = 0;
+//    }
+//
+//
+//    if (count >= JUNCTION_CONFIRM) {
+//        count = 0;
+//        //printf("Junction detected yes: \r\n");
+//        return 1;
+//    }
+//    return 0;
+//}
+//
+// Make sure JUNCTION_MIN_ACTIVE is set to 6
+#define JUNCTION_MIN_ACTIVE 5
+
+static uint8_t Is_Sensor_Active(uint8_t idx)
+{
+    return LINE_IS_HIGH ? (sensor_analog[idx] >= LINE_THRESHOLD)
+                        : (sensor_analog[idx] <= LINE_THRESHOLD);
+}
+
 uint8_t Is_Junction_Detected_Analog(void)
 {
     static uint8_t count = 0;
     uint8_t active = Count_Active_Sensors();
-    //printf("active=%d count=%d\r\n", active, count);
 
-    if (Count_Active_Sensors() >= JUNCTION_MIN_ACTIVE) {
+    // Must hit BOTH extreme outer sensors AND the middle
+    uint8_t left_outer  = Is_Sensor_Active(0);
+    uint8_t right_outer = Is_Sensor_Active(7);
+    uint8_t center      = Is_Sensor_Active(3) || Is_Sensor_Active(4);
+
+    if (active >= JUNCTION_MIN_ACTIVE && left_outer && right_outer && center) {
         if (count < 255) count++;
-        //printf("Junction detected not yet: \r\n");
     } else {
         count = 0;
     }
 
-
     if (count >= JUNCTION_CONFIRM) {
         count = 0;
-        //printf("Junction detected yes: \r\n");
         return 1;
     }
     return 0;
 }
-
-
 /*
 typedef enum { NORTH = 0, EAST = 1, SOUTH = 2, WEST = 3 } Heading;
 typedef struct { int8_t x, y; } Point;
